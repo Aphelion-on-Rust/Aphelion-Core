@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aphelion.Core</AssemblyName>
+    <RootNamespace>Aphelion</RootNamespace>
+    <Description>Aphelion Core - code-only 2D/3D game framework</Description>
+  </PropertyGroup>
+</Project>

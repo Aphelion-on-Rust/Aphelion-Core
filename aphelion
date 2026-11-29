@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Launcher for the Aphelion CLI from a source checkout:   ./aphelion dev samples/CafeSample
+set -e
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export APHELION_ROOT="$ROOT"
+# Build the native ray tracer once if a compiler is available (optional; a managed fallback exists).
+if [ ! -f "$ROOT/native/aphelion_rt/build/libaphelion_rt.so" ] && [ ! -f "$ROOT/native/aphelion_rt/build/libaphelion_rt.dylib" ] && command -v g++ >/dev/null 2>&1; then
+  (cd "$ROOT/native/aphelion_rt" && ./build.sh >/dev/null 2>&1) || true
+fi
+exec dotnet run --project "$ROOT/tools/Aphelion.Cli" -c Release --nologo -v q -- "$@"

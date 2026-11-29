@@ -1,0 +1,53 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aphelion.Core", "src\Aphelion.Core\Aphelion.Core.csproj", "{0DA7BF5B-5DF9-5A04-8ADD-DCD9E92CAA16}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aphelion.Window", "src\Aphelion.Window\Aphelion.Window.csproj", "{D5EC877E-5D18-556B-90CB-50A5373763F3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "aphelion (CLI)", "tools\Aphelion.Cli\Aphelion.Cli.csproj", "{44BAF4A8-8496-50F9-8628-F5CCAB185210}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhaserStyleSample", "samples\PhaserStyleSample\PhaserStyleSample.csproj", "{83D06150-421F-59E4-88AA-EED52D9AC1E9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CafeSample", "samples\CafeSample\CafeSample.csproj", "{C083F75E-4006-57D7-BAA1-7E52616B1EEE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlatformerSample", "samples\PlatformerSample\PlatformerSample.csproj", "{316D36DC-0D29-52F9-AB7F-ECE2082C6177}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aphelion.Core.Tests", "tests\Aphelion.Core.Tests\Aphelion.Core.Tests.csproj", "{4EDAB41B-613F-511D-B89C-B9DFD9B0E674}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0DA7BF5B-5DF9-5A04-8ADD-DCD9E92CAA16}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0DA7BF5B-5DF9-5A04-8ADD-DCD9E92CAA16}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0DA7BF5B-5DF9-5A04-8ADD-DCD9E92CAA16}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0DA7BF5B-5DF9-5A04-8ADD-DCD9E92CAA16}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D5EC877E-5D18-556B-90CB-50A5373763F3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D5EC877E-5D18-556B-90CB-50A5373763F3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D5EC877E-5D18-556B-90CB-50A5373763F3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D5EC877E-5D18-556B-90CB-50A5373763F3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{44BAF4A8-8496-50F9-8628-F5CCAB185210}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{44BAF4A8-8496-50F9-8628-F5CCAB185210}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{44BAF4A8-8496-50F9-8628-F5CCAB185210}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{44BAF4A8-8496-50F9-8628-F5CCAB185210}.Release|Any CPU.Build.0 = Release|Any CPU
+		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{316D36DC-0D29-52F9-AB7F-ECE2082C6177}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{316D36DC-0D29-52F9-AB7F-ECE2082C6177}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{316D36DC-0D29-52F9-AB7F-ECE2082C6177}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{316D36DC-0D29-52F9-AB7F-ECE2082C6177}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4EDAB41B-613F-511D-B89C-B9DFD9B0E674}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4EDAB41B-613F-511D-B89C-B9DFD9B0E674}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4EDAB41B-613F-511D-B89C-B9DFD9B0E674}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4EDAB41B-613F-511D-B89C-B9DFD9B0E674}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

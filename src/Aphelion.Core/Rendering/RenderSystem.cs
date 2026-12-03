@@ -114,6 +114,8 @@ public sealed class RenderSystem : ISceneSystem
         }
         foreach (var tm in _scene.FindComponents<Aphelion.Tilemaps.Tilemap>())
             if (tm.Enabled) tm.AppendSprites(f.Sprites, cam);
+        foreach (var sb in _scene.FindComponents<ShapeBatch>())
+            if (sb.Enabled) sb.AppendSprites(f.Sprites);
         foreach (var tr in _scene.FindComponents<Aphelion.Text.TextRenderer>())
             if (tr.Enabled) tr.AppendSprites(f.Sprites);
         foreach (var ps in _scene.FindComponents<Aphelion.Effects.ParticleSystem>())

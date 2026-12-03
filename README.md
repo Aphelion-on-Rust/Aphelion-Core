@@ -1,6 +1,6 @@
 # Aphelion Core
 
-**v0.0.5-alpha** · **Phaser for C#**: a code-only game framework with a Phaser-style scene API on top of Unity-style components. No editor, no scene files: everything is code.
+**v0.0.7-alpha** · **Phaser for C#**: a code-only game framework with a Phaser-style scene API on top of Unity-style components. No editor, no scene files: everything is code.
 Write `Preload / Create / Update`, use `Add`, `Physics`, `Input`, `Tweens`, `Anims`, `Cameras` like `this.add`, `this.physics`…; drop down to entities, components, shaders, 3D and a native ray tracer when you need more.
 
 Aphelion is **genre-neutral**: platformers, top-down games, management/builder games, puzzle games, 3D prototypes. Genre-specific helpers (like the isometric toolkit) are optional modules you can ignore. See [docs/Examples.md](docs/Examples.md).
@@ -9,11 +9,11 @@ Aphelion is **genre-neutral**: platformers, top-down games, management/builder g
 aphelion dev samples/CafeSample     # opens a window; edit code, press save, the window updates
 ```
 
-## What is in v0.0.5
+## What is in v0.0.7
 
 | Area | Status |
 |---|---|
-| **Phaser-style layer** (`Aphelion.Scenes`): `GameScene`, `PhaserGame`, `Add`/`Load`/`Physics`/`Input`/`Cameras`/`Tweens`/`Time`/`Anims`/`Sound`/`Scene`, groups, arcade physics, multi-scene (HUD overlays) | ✅ new in 0.0.5 |
+| **Phaser-style layer** (`Aphelion.Scenes`): `GameScene`, `PhaserGame`, `Add`/`Load`/`Physics`/`Input`/`Cameras`/`Tweens`/`Time`/`Anims`/`Sound`/`Scene`, groups, containers, graphics, tilemap layers, atlases, arcade physics, multi-scene (HUD overlays), transitions | ✅ (0.0.5–0.0.7) |
 | Entity/Component runtime, transform hierarchy, scenes, fixed-timestep loop | ✅ |
 | **Dev mode**: window + hot reload on save, in-window error overlay, asset hot reload (`aphelion dev`) | ✅ (needs a real machine to run, see Known Issues) |
 | OpenGL 3.3 window backend: sprites, lit/unlit meshes, input | ✅ first version |
@@ -95,6 +95,7 @@ src/Aphelion.Core        engine (no windowing dependency, runs headless)
 src/Aphelion.Window      Silk.NET window + OpenGL backend
 tools/Aphelion.Cli       the `aphelion` command (dev, new)
 native/aphelion_rt       C++ ray tracer (BVH, threads), C ABI
+samples/BreakoutSample     Phaser-style Breakout: HUD scene over game, particles, tweens, sound
 samples/PhaserStyleSample  port of Phaser's "first game" tutorial (Phaser-style API)
 samples/PlatformerSample platformer: tilemap, physics, animation, camera, tweens, text
 samples/CafeSample       isometric management-style demo (optional iso module)

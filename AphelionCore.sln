@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "aphelion (CLI)", "tools\Aph
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhaserStyleSample", "samples\PhaserStyleSample\PhaserStyleSample.csproj", "{83D06150-421F-59E4-88AA-EED52D9AC1E9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BreakoutSample", "samples\BreakoutSample\BreakoutSample.csproj", "{77AC2C7D-893C-573B-B306-3C29040EA7D7}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CafeSample", "samples\CafeSample\CafeSample.csproj", "{C083F75E-4006-57D7-BAA1-7E52616B1EEE}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlatformerSample", "samples\PlatformerSample\PlatformerSample.csproj", "{316D36DC-0D29-52F9-AB7F-ECE2082C6177}"
@@ -37,6 +39,10 @@ Global
 		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{83D06150-421F-59E4-88AA-EED52D9AC1E9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{77AC2C7D-893C-573B-B306-3C29040EA7D7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{77AC2C7D-893C-573B-B306-3C29040EA7D7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{77AC2C7D-893C-573B-B306-3C29040EA7D7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{77AC2C7D-893C-573B-B306-3C29040EA7D7}.Release|Any CPU.Build.0 = Release|Any CPU
 		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C083F75E-4006-57D7-BAA1-7E52616B1EEE}.Release|Any CPU.ActiveCfg = Release|Any CPU

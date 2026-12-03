@@ -72,10 +72,14 @@ public abstract class GameScene
         Sound = new SoundManager(this);
         Scene = new ScenePlugin(this, host);
         Scale = new ScaleManager(o);
+        if (o.Physics.Debug) _debug = Add.Graphics().SetDepth(10000);
     }
+
+    Graphics? _debug;
 
     internal void Track(GameObject go) => _objects.Add(go);
     internal void Untrack(GameObject go) => _objects.Remove(go);
+    internal void Prune() => _objects.RemoveAll(o => o.Entity.IsDestroyed);
 
     internal void RunLifecycle(object? data)
     {
@@ -89,11 +93,13 @@ public abstract class GameScene
 
     internal void InternalUpdate(float dt)
     {
+        Prune();
         Input.Update();
         Time.Update(dt);
         float now = (float)(Game.Time.TotalTime * 1000.0), ms = dt * 1000f;
         Update(now, ms);
         Events.Emit("update", now, ms);
+        if (_debug != null) { _debug.Clear(); Physics.DrawDebug(_debug); }
     }
 
     internal void ShutdownInternal()
@@ -117,6 +123,13 @@ public sealed class ScenePlugin
     public ScenePlugin Start(string key, object? data = null)
     {
         _host.Defer(() => { _host.Stop(_owner.Key); _host.Start(key, data); });
+        return this;
+    }
+
+    /// <summary>Fade this scene's camera out, then switch to <paramref name="key"/> (a simple screen transition).</summary>
+    public ScenePlugin Transition(string key, float durationMs = 500f, uint rgb = 0x000000, object? data = null)
+    {
+        _owner.Cameras.Main.FadeOut(durationMs, rgb, () => Start(key, data));
         return this;
     }
 
@@ -169,12 +182,12 @@ public sealed class SceneHost : IDisposable
     public GameOptions Options { get; }
     public GameCache Cache { get; } = new();
     public DataManager Registry { get; } = new();
-    public AnimationManager Anims { get; } = new();
+    public AnimationManager Anims { get; }
     internal ShapeAssets Shapes { get; } = new();
 
     public SceneHost(Aphelion.Game game, GameOptions options)
     {
-        Game = game; Options = options;
+        Game = game; Options = options; Anims = new AnimationManager(Cache);
         Cache.Textures.Filter = options.PixelArt ? FilterMode.Point : FilterMode.Bilinear;
     }
 

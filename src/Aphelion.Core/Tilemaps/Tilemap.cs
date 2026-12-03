@@ -71,6 +71,17 @@ public sealed class Tilemap : Component
                 if (legend.TryGetValue(rows[row][x], out int id)) _tiles[(h - 1 - row) * w + x] = id;
     }
 
+    /// <summary>Fill from rows of ready-made tile ids (row 0 = TOP). Ids are TileSet ids (1-based); 0 = empty.</summary>
+    public void SetFromIds(int[][] rowsTopFirst)
+    {
+        int h = rowsTopFirst.Length, w = 0;
+        foreach (var r in rowsTopFirst) w = Math.Max(w, r.Length);
+        _tiles = new int[w * h]; Width = w; Height = h;
+        for (int row = 0; row < h; row++)
+            for (int x = 0; x < rowsTopFirst[row].Length; x++)
+                _tiles[(h - 1 - row) * w + x] = Math.Max(0, rowsTopFirst[row][x]);
+    }
+
     public Vector2 CellToWorld(int x, int y)
     {
         var p = Transform.WorldPosition; var c = CellSize;

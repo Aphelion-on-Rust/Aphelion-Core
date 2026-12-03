@@ -42,6 +42,18 @@ Run: `AphelionApp.Run(new MyGame())` or `aphelion dev <project>` (hot reload res
 | `this.add.image(x,y,'k')` / `.sprite` | `Add.Image(x, y, "k")` / `Add.Sprite(...)` (same class `Sprite`) |
 | `this.add.text(x,y,'hi',{fontSize:'32px',fill:'#000'})` | `Add.Text(x, y, "hi", new TextStyle { FontSize = 32, Color = "#000" })` |
 | `this.add.rectangle / circle / tileSprite / group / particles` | `Add.Rectangle / Circle / TileSprite / Group / Particles` |
+| `this.add.container(x, y, [a, b])` | `Add.Container(x, y, a, b)` (children are container-relative; `Add/Remove`, `SetSize`) |
+| `this.add.graphics()` + `fillStyle / fillRect / lineStyle / lineBetween / generateTexture` | `Add.Graphics()` with the same methods in PascalCase (`FillStyle(0xff0000).FillRect(...)`, `GenerateTexture("key", w, h)`) |
+| `this.load.atlas('k','a.png','a.json')`, `add.sprite(x,y,'k','frameName')` | `Load.Atlas("k", "a.png", "a.json")`, `Add.Sprite(x, y, "k", "frameName")` (TexturePacker JSON, hash or array) |
+| `anims.generateFrameNames('k',{prefix:'run_',start:1,end:6})` | `Anims.GenerateFrameNames("k", "run_", 1, 6)` |
+| `map.createLayer(0, tileset, 0, 0)` + `layer.setCollision([0,1])` | `Add.Tilemap(x, y, "tiles", 16, 16, data)` + `layer.SetCollision(0, 1)`; then `Physics.Add.Collider(player, layer)`; `GetTileAt / PutTileAt / WorldToTileX` |
+| `this.add.zone(x,y,w,h)` | `Add.Zone(x, y, w, h)` (interactive hit area; give it a static body for overlap triggers) |
+| `obj.setInteractive({draggable:true})` + `input.on('drag', …)` | `obj.SetDraggable()` + `obj.Drag += (p, x, y) => …` (also `DragStart`, `DragEnd`; or `Input.Drag += …`) |
+| `fontSize/fill/stroke/strokeThickness/shadow/align/wordWrap:{width}` | `new TextStyle { FontSize, Color, Stroke, StrokeThickness, ShadowColor, ShadowOffsetX/Y, Align, WordWrapWidth }` (also `SetStroke`, `SetShadow`, `SetAlign`, `SetWordWrapWidth`) |
+| `this.time.paused = true` | `Time.Paused = true` |
+| particle emitters with configs | `Add.Particles(x, y, null, ParticlePresets.Fire() / Smoke() / Explosion(tint) / Sparkle() / Confetti())`, `emitter.Explode(n)`, `StartFollow(obj)` |
+| `this.scene.transition(...)` / fade then start | `Scene.Transition("Next", 500)` (fades the camera, then starts the scene) |
+| `physics: { arcade: { debug: true } }` | `Physics = new ArcadeOptions { Debug = true }` (outlines bodies: green dynamic, blue static) |
 | `obj.setScale(2).setAlpha(.5).setOrigin(0)` | `obj.SetScale(2).SetAlpha(.5f).SetOrigin(0)` (fluent) |
 | `obj.x, obj.y, obj.angle, obj.depth` | `obj.X, obj.Y, obj.Angle, obj.Depth` |
 | `obj.setInteractive().on('pointerdown', cb)` | `obj.On("pointerdown", p => ...)` or `obj.PointerDown += ...` |
@@ -79,7 +91,9 @@ Run: `AphelionApp.Run(new MyGame())` or `aphelion dev <project>` (hot reload res
 - **Colors** are `"#rrggbb"` strings (text) or `0xRRGGBB` numbers (tints/fills), or `Color` values.
 - **Name clash:** inside a `GameScene`, `Input`, `Time`, `Sound`, `Physics`, `Scene` mean the scene plugins (like `this.input`). The engine's static `Aphelion.Input` etc. are still reachable by their full name.
 - **`Sprite`** is both Phaser's Image and Sprite. If you also import `Aphelion.Rendering` (engine `Sprite` texture region) alias one of them.
+- **Tilemap layers** are built from in-code data (`int[][]` or text rows + legend); there is no Tiled `.json` import (by design: code-only).
 - **Bitmap font only** for now (built-in 5×7 pixel font or `BitmapFont.FromSheet`); no TTF yet.
+- **Container alpha/tint are not inherited by children** (set them on the children, or use the container's `Visible`/`Depth`).
 - **Arcade bodies are boxes/circles, no rotation.** For rotating bodies, joints and polygons use the engine's `Rigidbody2D`/`HingeJoint2D` through `sprite.Entity`.
 - **Collisions only happen for registered pairs** (like Phaser): bodies without a `Collider` pass through each other.
 - **Camera `Fit`/`Scale` modes:** the game area is `Width × Height`; a wider window reveals more world on the sides (like Phaser's ENVELOP in one axis).

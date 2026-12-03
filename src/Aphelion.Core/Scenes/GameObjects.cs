@@ -32,6 +32,17 @@ public abstract class GameObject
     /// <summary>Arcade physics body (null unless created through <c>Physics.Add</c>).</summary>
     public ArcadeBody? Body { get; internal set; }
     public bool Interactive { get; internal set; }
+    public bool Draggable { get; internal set; }
+    /// <summary>Raised while dragging (see <c>SetDraggable</c>): pointer, new X, new Y.</summary>
+    public event Action<Pointer>? DragStart, DragEnd;
+    public event Action<Pointer, float, float>? Drag;
+    internal void RaiseDrag(string kind, Pointer p, float x, float y)
+    {
+        if (kind == "start") DragStart?.Invoke(p); else if (kind == "end") DragEnd?.Invoke(p); else Drag?.Invoke(p, x, y);
+    }
+
+    /// <summary>Move to a world position (pixels, +Y down) regardless of containers.</summary>
+    public void SetWorldPosition(float x, float y) { var p = Entity.Transform.WorldPosition; Entity.Transform.WorldPosition = new Vector3(x, -y, p.Z); }
     internal readonly int CreationIndex = _creation++;
     internal readonly List<Group> Groups = new();
 
@@ -68,16 +79,31 @@ public abstract class GameObject
     bool _visible = true;
     public bool Visible { get => _visible; set { _visible = value; OnVisibleChanged(value); } }
 
+    /// <summary>X in pixels. Relative to the parent <see cref="Container"/> when inside one, otherwise in the world.</summary>
     public float X
     {
-        get => Entity.Transform.WorldPosition.X;
-        set { var p = Entity.Transform.WorldPosition; Entity.Transform.WorldPosition = new Vector3(value, p.Y, p.Z); }
+        get { var t = Entity.Transform; return t.Parent == null ? t.WorldPosition.X : t.LocalPosition.X; }
+        set
+        {
+            var t = Entity.Transform;
+            if (t.Parent == null) { var p = t.WorldPosition; t.WorldPosition = new Vector3(value, p.Y, p.Z); }
+            else { var p = t.LocalPosition; t.LocalPosition = new Vector3(value, p.Y, p.Z); }
+        }
     }
+    /// <summary>Y in pixels (down). Relative to the parent <see cref="Container"/> when inside one.</summary>
     public float Y
     {
-        get => -Entity.Transform.WorldPosition.Y;
-        set { var p = Entity.Transform.WorldPosition; Entity.Transform.WorldPosition = new Vector3(p.X, -value, p.Z); }
+        get { var t = Entity.Transform; return t.Parent == null ? -t.WorldPosition.Y : -t.LocalPosition.Y; }
+        set
+        {
+            var t = Entity.Transform;
+            if (t.Parent == null) { var p = t.WorldPosition; t.WorldPosition = new Vector3(p.X, -value, p.Z); }
+            else { var p = t.LocalPosition; t.LocalPosition = new Vector3(p.X, -value, p.Z); }
+        }
     }
+    /// <summary>Position in the world regardless of containers.</summary>
+    public float WorldX => Entity.Transform.WorldPosition.X;
+    public float WorldY => -Entity.Transform.WorldPosition.Y;
 
     /// <summary>Draw order. Higher draws on top; ties are broken by creation order.</summary>
     public float Depth { get => _depth; set { _depth = value; OnDepthChanged(); } }
@@ -113,7 +139,7 @@ public abstract class GameObject
 
     /// <summary>Axis-aligned bounds (x, y of the top-left corner, width, height), ignoring rotation.</summary>
     public (float X, float Y, float W, float H) GetBounds() =>
-        (X - OriginX * DisplayWidth, Y - OriginY * DisplayHeight, DisplayWidth, DisplayHeight);
+        (WorldX - OriginX * DisplayWidth, WorldY - OriginY * DisplayHeight, DisplayWidth, DisplayHeight);
 
     public bool Contains(float px, float py)
     {
@@ -156,6 +182,8 @@ public abstract class GameObject<T> : GameObject where T : GameObject<T>
 
     /// <summary>Make the object receive pointer events (<c>PointerDown</c>, <c>PointerUp</c>, <c>PointerOver</c>, <c>PointerOut</c>).</summary>
     public T SetInteractive(bool interactive = true) { Interactive = interactive; return Self; }
+    /// <summary>Let the player drag this object with the pointer (also makes it interactive). Listen with <c>Drag</c>, <c>DragStart</c>, <c>DragEnd</c>.</summary>
+    public T SetDraggable(bool draggable = true) { Draggable = draggable; if (draggable) Interactive = true; return Self; }
 
     /// <summary>Phaser-style subscription: <c>"pointerdown" | "pointerup" | "pointerover" | "pointerout"</c>.</summary>
     public T On(string eventName, Action<Pointer> callback)
@@ -228,6 +256,8 @@ public sealed class Sprite : GameObject<Sprite>
     public int FrameIndex => _frameIndex;
     internal SpriteRenderer Renderer => _sr;
 
+    public Sprite(GameScene scene, float x, float y, string texture, string frameName) : this(scene, x, y, texture, scene.Textures.Get(texture).IndexOf(frameName)) { }
+
     public Sprite(GameScene scene, float x, float y, string texture, int frame = 0) : base(scene, "Sprite:" + texture, x, y)
     {
         _textureKey = texture; _frameIndex = frame;
@@ -242,6 +272,8 @@ public sealed class Sprite : GameObject<Sprite>
 
     public Sprite SetTexture(string key, int frame = 0) { _textureKey = key; _frameIndex = frame; ApplyFrame(); Body?.Refresh(); return this; }
     public Sprite SetFrame(int frame) { _frameIndex = frame; ApplyFrame(); return this; }
+    /// <summary>Atlas frame by name.</summary>
+    public Sprite SetFrame(string frameName) { _frameIndex = Scene.Textures.Get(_textureKey).IndexOf(frameName); ApplyFrame(); return this; }
     public Sprite SetFlipX(bool flip = true) { _sr.FlipX = flip; return this; }
     public Sprite SetFlipY(bool flip = true) { _sr.FlipY = flip; return this; }
     public Sprite SetFlip(bool x, bool y) { _sr.FlipX = x; _sr.FlipY = y; return this; }
@@ -306,27 +338,39 @@ public sealed class TileSprite : GameObject<TileSprite>
 
 public sealed class TextStyle
 {
-    /// <summary>Font size in pixels (the built-in pixel font scales in whole steps of 8 px looks best: 8, 16, 24, 32…).</summary>
+    /// <summary>Font size in pixels (the built-in pixel font looks best at multiples of 8: 8, 16, 24, 32…).</summary>
     public float FontSize { get; set; } = 16f;
     /// <summary>CSS-like color, e.g. <c>"#ffffff"</c> or <c>"#fff"</c>.</summary>
     public string Color { get; set; } = "#ffffff";
+    /// <summary>Outline color (null = none) and thickness in pixels.</summary>
+    public string? Stroke { get; set; }
+    public float StrokeThickness { get; set; } = 2f;
+    /// <summary>Drop shadow color (null = none) and offset in pixels (+Y down).</summary>
+    public string? ShadowColor { get; set; }
+    public float ShadowOffsetX { get; set; } = 2f, ShadowOffsetY { get; set; } = 2f;
+    /// <summary>"left", "center" or "right" alignment of each line.</summary>
+    public string Align { get; set; } = "left";
+    /// <summary>Wrap lines at this width in pixels (0 = no wrapping).</summary>
+    public float WordWrapWidth { get; set; }
 }
 
 /// <summary>Text drawn with the built-in bitmap font (or any <see cref="BitmapFont"/>). Origin defaults to top-left like Phaser.</summary>
 public sealed class Text : GameObject<Text>
 {
     readonly TextRenderer _tr;
-    string _text;
-    float _fontSize;
+    string _text, _shown;
+    float _fontSize, _wrap;
 
     public Text(GameScene scene, float x, float y, string text, TextStyle? style = null) : base(scene, "Text", x, y)
     {
         style ??= new TextStyle();
-        _text = text; _fontSize = style.FontSize;
+        _text = text; _shown = text; _fontSize = style.FontSize; _wrap = style.WordWrapWidth;
         _tr = Entity.AddComponent<TextRenderer>();
         _tr.SortingLayer = 0;
-        _tr.Text = text;
         TintColor = Colors.Parse(style.Color);
+        if (style.Stroke != null) SetStroke(style.Stroke, style.StrokeThickness);
+        if (style.ShadowColor != null) SetShadow(style.ShadowOffsetX, style.ShadowOffsetY, style.ShadowColor);
+        SetAlign(style.Align);
         OriginX = 0; OriginY = 0;     // Phaser text origin is top-left
         Refresh();
     }
@@ -337,15 +381,45 @@ public sealed class Text : GameObject<Text>
     public Text SetColor(Color color) { TintColor = color; return this; }
     public Text SetFontSize(float px) { _fontSize = px; Refresh(); return this; }
     public Text SetFont(BitmapFont font) { _tr.Font = font; Refresh(); return this; }
+    public Text SetWordWrapWidth(float px) { _wrap = px; Refresh(); return this; }
+    public Text SetStroke(string css, float thickness = 2f) { _tr.OutlineColor = Colors.Parse(css); _tr.OutlineThickness = thickness; return this; }
+    public Text SetShadow(float offsetX, float offsetY, string css = "#000000") { _tr.ShadowColor = Colors.Parse(css, 0.85f); _tr.ShadowOffset = new Vector2(offsetX, -offsetY); return this; }
+    public Text SetAlign(string align)
+    {
+        _tr.LineAlign = align.ToLowerInvariant() switch { "center" => 0.5f, "right" => 1f, _ => 0f };
+        return this;
+    }
 
-    public override float Width => (_tr.Font ?? BitmapFont.Default).MeasureText(_text, _fontSize / (_tr.Font ?? BitmapFont.Default).CellHeight).X;
-    public override float Height => (_tr.Font ?? BitmapFont.Default).MeasureText(_text, _fontSize / (_tr.Font ?? BitmapFont.Default).CellHeight).Y;
+    public override float Width => (_tr.Font ?? BitmapFont.Default).MeasureText(_shown, _fontSize / (_tr.Font ?? BitmapFont.Default).CellHeight).X;
+    public override float Height => (_tr.Font ?? BitmapFont.Default).MeasureText(_shown, _fontSize / (_tr.Font ?? BitmapFont.Default).CellHeight).Y;
+
+    static string Wrap(string text, int maxChars)
+    {
+        if (maxChars < 1) return text;
+        var outLines = new List<string>();
+        foreach (var paragraph in text.Split('\n'))
+        {
+            var line = "";
+            foreach (var word in paragraph.Split(' '))
+            {
+                var w = word;
+                while (w.Length > maxChars) { if (line.Length > 0) { outLines.Add(line); line = ""; } outLines.Add(w.Substring(0, maxChars)); w = w.Substring(maxChars); }
+                if (line.Length == 0) line = w;
+                else if (line.Length + 1 + w.Length <= maxChars) line += " " + w;
+                else { outLines.Add(line); line = w; }
+            }
+            outLines.Add(line);
+        }
+        return string.Join("\n", outLines);
+    }
 
     void Refresh()
     {
         var font = _tr.Font ?? BitmapFont.Default;
-        _tr.Text = _text;
-        _tr.Scale = _fontSize / font.CellHeight;
+        float scale = _fontSize / font.CellHeight;
+        _shown = _wrap > 0f ? Wrap(_text, (int)(_wrap / (font.CellWidth * scale))) : _text;
+        _tr.Text = _shown;
+        _tr.Scale = scale;
         _tr.Align = OriginX;
         _tr.Offset = new Vector2(0f, Height * OriginY);
     }
@@ -354,6 +428,16 @@ public sealed class Text : GameObject<Text>
     protected override void OnColorChanged() => _tr.Color = FinalColor;
     protected override void OnVisibleChanged(bool visible) => _tr.Enabled = visible;
     protected override void OnOriginChanged() { if (_tr != null) Refresh(); }
+}
+
+/// <summary>Invisible interactive area (hit zones, triggers). Give it a body with <c>Physics.Add.Existing(zone, true)</c> for overlap triggers.</summary>
+public sealed class Zone : GameObject<Zone>
+{
+    float _w, _h;
+    public Zone(GameScene scene, float x, float y, float width, float height) : base(scene, "Zone", x, y) { _w = width; _h = height; Interactive = true; }
+    public Zone SetSize(float width, float height) { _w = width; _h = height; Body?.Refresh(); return this; }
+    public override float Width => _w;
+    public override float Height => _h;
 }
 
 /// <summary>Filled rectangle.</summary>
@@ -606,11 +690,85 @@ public sealed class GameObjectFactory
     internal GameObjectFactory(GameScene scene) { _scene = scene; }
 
     public Sprite Image(float x, float y, string texture, int frame = 0) => new(_scene, x, y, texture, frame);
+    public Sprite Image(float x, float y, string texture, string frameName) => new(_scene, x, y, texture, frameName);
     public Sprite Sprite(float x, float y, string texture, int frame = 0) => new(_scene, x, y, texture, frame);
+    public Sprite Sprite(float x, float y, string texture, string frameName) => new(_scene, x, y, texture, frameName);
+    /// <summary>Holds other game objects; moving/rotating/scaling the container moves them all (children use container-relative X/Y).</summary>
+    public Container Container(float x = 0, float y = 0, params GameObject[] children) => new(_scene, x, y, children);
+    /// <summary>Vector-style drawing: rectangles, circles, lines. Coordinates are relative to the Graphics object (default 0,0).</summary>
+    public Graphics Graphics(float x = 0, float y = 0) => new(_scene, x, y);
+    /// <summary>A grid of tiles from a texture. <paramref name="data"/> rows are top-first; -1 = empty, 0.. = tile index in the tileset image.</summary>
+    public TilemapLayer Tilemap(float x, float y, string tilesetTexture, int tileWidth, int tileHeight, int[][] data) => new(_scene, x, y, tilesetTexture, tileWidth, tileHeight, data);
+    /// <summary>Same, from text rows and a legend: <c>{ ['#'] = 0, ['.'] = -1 }</c>.</summary>
+    public TilemapLayer Tilemap(float x, float y, string tilesetTexture, int tileWidth, int tileHeight, string[] rows, IReadOnlyDictionary<char, int> legend)
+    {
+        var data = new int[rows.Length][];
+        for (int r = 0; r < rows.Length; r++)
+        {
+            data[r] = new int[rows[r].Length];
+            for (int c = 0; c < rows[r].Length; c++) data[r][c] = legend.TryGetValue(rows[r][c], out var id) ? id : -1;
+        }
+        return new TilemapLayer(_scene, x, y, tilesetTexture, tileWidth, tileHeight, data);
+    }
     public Text Text(float x, float y, string text, TextStyle? style = null) => new(_scene, x, y, text, style);
     public Rectangle Rectangle(float x, float y, float width, float height, uint fill = 0xFFFFFF, float alpha = 1f) => new(_scene, x, y, width, height, fill, alpha);
     public Circle Circle(float x, float y, float radius, uint fill = 0xFFFFFF, float alpha = 1f) => new(_scene, x, y, radius, fill, alpha);
     public TileSprite TileSprite(float x, float y, float width, float height, string texture) => new(_scene, x, y, width, height, texture);
     public Group Group() => new(_scene, false, false);
-    public ParticleEmitter Particles(float x, float y, string texture, ParticleConfig? config = null) => new(_scene, x, y, texture, config ?? new ParticleConfig());
+    public Zone Zone(float x, float y, float width, float height) => new(_scene, x, y, width, height);
+    /// <summary>Particle emitter. Without a texture it uses a built-in soft round particle (<c>"__particle"</c>). See <see cref="ParticlePresets"/>.</summary>
+    public ParticleEmitter Particles(float x, float y, string? texture = null, ParticleConfig? config = null)
+    {
+        if (texture == null) { ParticlePresets.EnsureTexture(_scene.Textures); texture = ParticlePresets.TextureKey; }
+        return new ParticleEmitter(_scene, x, y, texture, config ?? new ParticleConfig());
+    }
+}
+
+/// <summary>Ready-made particle configurations (tuned for the built-in 16 px soft particle texture).</summary>
+public static class ParticlePresets
+{
+    public const string TextureKey = "__particle";
+
+    /// <summary>Creates the default soft round particle texture if it does not exist yet.</summary>
+    public static void EnsureTexture(TextureManager textures)
+    {
+        if (textures.Exists(TextureKey)) return;
+        textures.Generate(TextureKey, 16, 16, (x, y) =>
+        {
+            float dx = x + 0.5f - 8f, dy = y + 0.5f - 8f, d = MathF.Sqrt(dx * dx + dy * dy) / 8f;
+            float a = MathF.Pow(MathUtil.Saturate(1f - d), 1.5f);
+            return a > 0.01f ? new Color(1f, 1f, 1f, a) : Color.Transparent;
+        });
+    }
+
+    public static ParticleConfig Fire() => new()
+    {
+        Speed = new Vector2(20f, 70f), Angle = new Vector2(255f, 285f), ScaleStart = 1.4f, ScaleEnd = 0f,
+        AlphaStart = 0.9f, AlphaEnd = 0f, Lifespan = 700f, GravityY = -60f, Frequency = 25f, Tint = 0xff7a18
+    };
+
+    public static ParticleConfig Smoke() => new()
+    {
+        Speed = new Vector2(10f, 30f), Angle = new Vector2(260f, 280f), ScaleStart = 0.8f, ScaleEnd = 2.8f,
+        AlphaStart = 0.45f, AlphaEnd = 0f, Lifespan = 1800f, GravityY = -15f, Frequency = 90f, Tint = 0x9a9a9a
+    };
+
+    /// <summary>One-shot burst: call <c>emitter.Explode(n)</c>.</summary>
+    public static ParticleConfig Explosion(uint tint = 0xffaa33) => new()
+    {
+        Speed = new Vector2(90f, 280f), Angle = new Vector2(0f, 360f), ScaleStart = 0.7f, ScaleEnd = 0f,
+        AlphaStart = 1f, AlphaEnd = 0f, Lifespan = 550f, GravityY = 220f, Frequency = -1f, Tint = tint
+    };
+
+    public static ParticleConfig Sparkle() => new()
+    {
+        Speed = new Vector2(8f, 40f), Angle = new Vector2(0f, 360f), ScaleStart = 0.5f, ScaleEnd = 0f,
+        AlphaStart = 1f, AlphaEnd = 0f, Lifespan = 900f, Frequency = 60f, Tint = 0xffffaa
+    };
+
+    public static ParticleConfig Confetti(uint tint = 0xffffff) => new()
+    {
+        Speed = new Vector2(120f, 320f), Angle = new Vector2(220f, 320f), ScaleStart = 0.5f, ScaleEnd = 0.3f,
+        AlphaStart = 1f, AlphaEnd = 0f, Lifespan = 1800f, GravityY = 320f, Frequency = -1f, Tint = tint
+    };
 }

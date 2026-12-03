@@ -116,9 +116,17 @@ public sealed class TextureEntry
     public string Key { get; }
     public Texture2D Texture { get; }
     public Frame[] Frames { get; }
+    /// <summary>Frame names (texture atlases only) mapped to frame indices.</summary>
+    public IReadOnlyDictionary<string, int> FrameNames { get; }
     public int FrameWidth => (int)Frames[0].PixelSize.X;
     public int FrameHeight => (int)Frames[0].PixelSize.Y;
-    internal TextureEntry(string key, Texture2D tex, Frame[] frames) { Key = key; Texture = tex; Frames = frames; }
+    internal TextureEntry(string key, Texture2D tex, Frame[] frames, Dictionary<string, int>? names = null)
+    { Key = key; Texture = tex; Frames = frames; FrameNames = names ?? new Dictionary<string, int>(); }
+
+    /// <summary>Index of a named atlas frame (throws with a helpful message if it does not exist).</summary>
+    public int IndexOf(string frameName) =>
+        FrameNames.TryGetValue(frameName, out var i) ? i
+        : throw new KeyNotFoundException($"Texture '{Key}' has no frame named '{frameName}'.");
 }
 
 public sealed class TextureManager
@@ -156,6 +164,34 @@ public sealed class TextureManager
                 frames.Add(new Frame(texture, uv, new Vector2(frameWidth, frameHeight), new Vector2(0.5f, 0.5f)) { PixelsPerUnit = 1f });
             }
         var e = new TextureEntry(key, texture, frames.ToArray());
+        _textures[key] = e;
+        return e;
+    }
+
+    /// <summary>
+    /// Register a texture atlas from TexturePacker-style JSON (both the "hash" and "array" layouts).
+    /// Only the <c>frame</c> rectangle of each entry is used (trimming/rotation are ignored). Look frames up by name.
+    /// </summary>
+    public TextureEntry AddAtlas(string key, Texture2D texture, string json)
+    {
+        texture.Filter = Filter;
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var frames = new List<Frame>(); var names = new Dictionary<string, int>();
+        void AddFrame(string name, System.Text.Json.JsonElement rect)
+        {
+            int x = rect.GetProperty("x").GetInt32(), y = rect.GetProperty("y").GetInt32();
+            int w = rect.GetProperty("w").GetInt32(), h = rect.GetProperty("h").GetInt32();
+            var uv = new Vector4((float)x / texture.Width, (float)y / texture.Height, (float)w / texture.Width, (float)h / texture.Height);
+            names[name] = frames.Count;
+            frames.Add(new Frame(texture, uv, new Vector2(w, h), new Vector2(0.5f, 0.5f)) { PixelsPerUnit = 1f });
+        }
+        var list = doc.RootElement.GetProperty("frames");
+        if (list.ValueKind == System.Text.Json.JsonValueKind.Object)
+            foreach (var prop in list.EnumerateObject()) AddFrame(prop.Name, prop.Value.GetProperty("frame"));
+        else
+            foreach (var el in list.EnumerateArray()) AddFrame(el.GetProperty("filename").GetString() ?? "", el.GetProperty("frame"));
+        if (frames.Count == 0) throw new InvalidOperationException("Atlas JSON contains no frames.");
+        var e = new TextureEntry(key, texture, frames.ToArray(), names);
         _textures[key] = e;
         return e;
     }
@@ -198,6 +234,7 @@ public sealed class TextureManager
         return e.Frames[frame];
     }
 
+    public Frame GetFrame(string key, string frameName) => Get(key).Frames[Get(key).IndexOf(frameName)];
     public int FrameCount(string key) => Get(key).Frames.Length;
 }
 
@@ -242,6 +279,17 @@ public sealed class Loader
         {
             if (_cache.Textures.Exists(key)) return;
             _cache.Textures.AddSpriteSheet(key, Assets.Texture(P(path), _cache.Textures.Filter), frameWidth, frameHeight, margin, spacing);
+        }));
+        return this;
+    }
+
+    /// <summary>Texture atlas: an image plus TexturePacker-style JSON describing named frames.</summary>
+    public Loader Atlas(string key, string imagePath, string jsonPath)
+    {
+        _queue.Add(($"atlas '{key}'", () =>
+        {
+            if (_cache.Textures.Exists(key)) return;
+            _cache.Textures.AddAtlas(key, Assets.Texture(P(imagePath), _cache.Textures.Filter), Assets.ReadText(P(jsonPath)));
         }));
         return this;
     }

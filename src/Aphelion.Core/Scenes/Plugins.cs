@@ -119,6 +119,11 @@ public sealed class InputPlugin
     public GamepadPlugin Gamepad { get; } = new();
     public Pointer ActivePointer { get; } = new();
     public event Action<Pointer>? PointerDown, PointerUp, PointerMove;
+    /// <summary>Drag events for objects marked with <c>SetDraggable()</c>: pointer, object (and new X/Y while dragging).</summary>
+    public event Action<Pointer, GameObject>? DragStart, DragEnd;
+    public event Action<Pointer, GameObject, float, float>? Drag;
+    GameObject? _drag;
+    float _dragDX, _dragDY;
 
     internal InputPlugin(GameScene scene) { _scene = scene; }
 
@@ -159,7 +164,29 @@ public sealed class InputPlugin
             hit?.RaisePointer("over", p);
             _hover = hit;
         }
-        if (p.JustDown) { hit?.RaisePointer("down", p); Fire("pointerdown", PointerDown); }
+        if (p.JustDown)
+        {
+            hit?.RaisePointer("down", p); Fire("pointerdown", PointerDown);
+            if (hit != null && hit.Draggable)
+            {
+                _drag = hit; _dragDX = hit.WorldX - p.WorldX; _dragDY = hit.WorldY - p.WorldY;
+                hit.RaiseDrag("start", p, hit.WorldX, hit.WorldY); DragStart?.Invoke(p, hit);
+            }
+        }
+        if (_drag != null)
+        {
+            if (_drag.Entity.IsDestroyed) _drag = null;
+            else if (p.IsDown)
+            {
+                float nx = p.WorldX + _dragDX, ny = p.WorldY + _dragDY;
+                if (nx != _drag.WorldX || ny != _drag.WorldY)
+                {
+                    _drag.SetWorldPosition(nx, ny);
+                    _drag.RaiseDrag("drag", p, nx, ny); Drag?.Invoke(p, _drag, nx, ny);
+                }
+            }
+            else { _drag.RaiseDrag("end", p, _drag.WorldX, _drag.WorldY); DragEnd?.Invoke(p, _drag); _drag = null; }
+        }
         if (p.JustUp) { hit?.RaisePointer("up", p); Fire("pointerup", PointerUp); }
         if (p.X != oldX || p.Y != oldY) Fire("pointermove", PointerMove);
     }
@@ -308,6 +335,7 @@ public sealed class CameraManager
         var cam = e.AddComponent<Camera>();
         cam.Projection = ProjectionMode.Orthographic;
         cam.ClearColor = Colors.Parse(options.BackgroundColor);
+        cam.Aspect = options.Width / (float)options.Height;   // correct from the very first frame
         scene.World.MainCamera = cam;
         Main = new PhaserCamera(scene, cam, options.Width, options.Height);
         scene.World.AddSystem(new CameraSystem(this));
@@ -452,6 +480,9 @@ public sealed class TimeManager
     readonly GameScene _scene;
     internal TimeManager(GameScene scene) { _scene = scene; }
 
+    /// <summary>Pauses this scene's timers and delayed calls (they resume where they stopped).</summary>
+    public bool Paused { get; set; }
+
     /// <summary>Milliseconds since the game started.</summary>
     public float Now => (float)(_scene.Game.Time.TotalTime * 1000.0);
 
@@ -468,6 +499,7 @@ public sealed class TimeManager
 
     internal void Update(float dt)
     {
+        if (Paused) return;
         for (int i = _events.Count - 1; i >= 0; i--)
         {
             var e = _events[i];
@@ -512,6 +544,8 @@ public sealed class Animation
 public sealed class AnimationManager
 {
     readonly Dictionary<string, Animation> _anims = new();
+    readonly GameCache _cache;
+    internal AnimationManager(GameCache cache) { _cache = cache; }
 
     public Animation Create(AnimConfig config)
     {
@@ -537,6 +571,17 @@ public sealed class AnimationManager
     {
         var list = new List<AnimFrame>();
         foreach (var f in frames) list.Add(new AnimFrame(textureKey, f));
+        return list;
+    }
+
+    /// <summary>Atlas frames named <c>prefix + number + suffix</c> (e.g. <c>"run_0".."run_5"</c>); <paramref name="zeroPad"/> pads numbers with zeros.</summary>
+    public List<AnimFrame> GenerateFrameNames(string textureKey, string prefix, int start, int end, int zeroPad = 0, string suffix = "")
+    {
+        var texture = _cache.Textures.Get(textureKey);
+        var list = new List<AnimFrame>();
+        int step = end >= start ? 1 : -1;
+        for (int i = start; i != end + step; i += step)
+            list.Add(new AnimFrame(texture.Key, texture.IndexOf(prefix + i.ToString().PadLeft(zeroPad, '0') + suffix)));
         return list;
     }
 

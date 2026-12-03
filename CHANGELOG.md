@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.0.7-alpha
+- Drag and drop (`SetDraggable`, `Drag/DragStart/DragEnd` on objects and on `Input`), `Add.Zone` hit areas.
+- Text styling: stroke/outline, drop shadow, per-line alignment, word wrap (`TextStyle`, `SetStroke/SetShadow/SetAlign/SetWordWrapWidth`); engine `TextRenderer` supports the same.
+- `Time.Paused`, particle presets (`ParticlePresets.Fire/Smoke/Explosion/Sparkle/Confetti`) with an automatic soft particle texture (`Add.Particles(x, y)` with no texture).
+- New sample `samples/BreakoutSample`: two scenes at once (HUD over the game), Registry change events, colliders with callbacks, particles, tweens, camera shake/flash, generated sound.
+- Fix: the Phaser camera uses the game's aspect ratio from the first frame (pointer coordinates were off for one frame at startup).
+
+## v0.0.6-alpha
+Phaser-layer completeness.
+- `Container` (container-relative children), `Graphics` (rectangles, circles, lines, `GenerateTexture`), `TilemapLayer` (`Add.Tilemap`, `SetCollision`, `PutTileAt`, tile/world conversion, arcade collisions).
+- Texture atlases: `Load.Atlas`, `Textures.AddAtlas` (TexturePacker JSON hash/array), sprites by frame name, `Anims.GenerateFrameNames`.
+- `Scene.Transition(key, ms)`; arcade physics debug drawing (`ArcadeOptions.Debug`).
+- Engine: `ShapeBatch` (rect/disc batch renderer), `Tilemap.SetFromIds`; game-object X/Y are container-relative when parented.
+
 ## v0.0.5-alpha
 Focus: **Phaser-style API** (the product vision: "Phaser for C#, with Unity components underneath, no editor"), plus physics, UI and rendering additions.
 

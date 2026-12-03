@@ -304,13 +304,33 @@ public sealed class ArcadePhysics
     public ArcadeCollider Collide(object a, object b, Action<GameObject, GameObject>? callback = null) => Add.Collider(a, b, callback);
     public ArcadeCollider Overlap(object a, object b, Action<GameObject, GameObject>? callback = null) => Add.Overlap(a, b, callback);
 
-    internal void Register(ArcadeBody body)
+    internal void Register(ArcadeBody body) => Register(body.Collider, body.Owner, body);
+
+    /// <summary>Register a static collider that belongs to a game object without an arcade body (tilemap layers).</summary>
+    internal void RegisterStatic(GameObject owner, Collider2D collider) => Register(collider, owner, null);
+
+    void Register(Collider2D col, GameObject owner, ArcadeBody? body)
     {
-        _owners[body.Collider] = body.Owner;
-        body.Collider.CollisionEnter += c => OnCollision(body, c, false);
-        body.Collider.CollisionStay += c => OnCollision(body, c, false);
-        body.Collider.TriggerEnter += other => OnOverlap(body, other);
-        body.Collider.TriggerStay += other => OnOverlap(body, other);
+        _owners[col] = owner;
+        col.CollisionEnter += c => OnCollision(col, body, c);
+        col.CollisionStay += c => OnCollision(col, body, c);
+        col.TriggerEnter += other => OnOverlap(col, other);
+        col.TriggerStay += other => OnOverlap(col, other);
+    }
+
+    /// <summary>Outlines every body/collider (blue = static, green = dynamic) into <paramref name="g"/>. Enabled by <c>ArcadeOptions.Debug</c>.</summary>
+    internal void DrawDebug(Graphics g)
+    {
+        foreach (var kv in _owners)
+        {
+            var col = kv.Key;
+            if (!col.IsActive) continue;
+            var b = col.WorldBounds;
+            if (float.IsInfinity(b.Min.X) || float.IsInfinity(b.Max.X)) continue;
+            bool isStatic = kv.Value.Body?.IsStatic ?? true;
+            g.LineStyle(1f, isStatic ? 0x4aa3ffu : 0x22ee66u);
+            g.StrokeRect(b.Min.X, -b.Max.Y, b.Max.X - b.Min.X, b.Max.Y - b.Min.Y);
+        }
     }
 
     internal void Rebind(ArcadeBody body, Collider2D old)
@@ -352,19 +372,19 @@ public sealed class ArcadePhysics
         return result;
     }
 
-    void OnCollision(ArcadeBody self, Collision2D c, bool overlap)
+    void OnCollision(Collider2D self, ArcadeBody? body, Collision2D c)
     {
-        self.NoteContact(c.Normal);
-        if (!_owners.TryGetValue(c.Other, out var other)) return;
-        if (self.Collider.ColliderId > c.Other.ColliderId) return;   // both colliders raise the event: handle each pair once
-        Dispatch(self.Owner, other, false);
+        body?.NoteContact(c.Normal);
+        if (!_owners.TryGetValue(c.Other, out var other) || !_owners.TryGetValue(self, out var me)) return;
+        if (self.ColliderId > c.Other.ColliderId) return;   // both colliders raise the event: handle each pair once
+        Dispatch(me, other, false);
     }
 
-    void OnOverlap(ArcadeBody self, Collider2D other)
+    void OnOverlap(Collider2D self, Collider2D otherCollider)
     {
-        if (!_owners.TryGetValue(other, out var o)) return;
-        if (self.Collider.ColliderId > other.ColliderId) return;
-        Dispatch(self.Owner, o, true);
+        if (!_owners.TryGetValue(otherCollider, out var other) || !_owners.TryGetValue(self, out var me)) return;
+        if (self.ColliderId > otherCollider.ColliderId) return;
+        Dispatch(me, other, true);
     }
 
     void Dispatch(GameObject a, GameObject b, bool overlap)

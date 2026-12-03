@@ -6,6 +6,8 @@ using Aphelion.Mathematics;
 using Aphelion.Scenes;
 using Xunit;
 using Texture2D = Aphelion.Rendering.Texture2D;
+using ShapeBatch = Aphelion.Rendering.ShapeBatch;
+using ParticleSystem = Aphelion.Effects.ParticleSystem;
 
 namespace Aphelion.Core.Tests;
 
@@ -283,5 +285,253 @@ public class PhaserLayerTests
         Run(game, 1);
         Assert.Equal(1, downs);
         Input.State = new InputState();
+    }
+}
+
+public sealed class OptionsGame : PhaserGame
+{
+    public OptionsGame(GameOptions options) : base(options) { }
+}
+
+[Collection("global-state")]
+public class PhaserLayerTests2
+{
+    static (Game game, PhaserGame pg) Boot(GameOptions options)
+    {
+        var cfg = new GameConfig { Width = options.Width, Height = options.Height };
+        var game = new Game(cfg);
+        game.Renderer.Initialize(cfg);
+        var pg = new OptionsGame(options);
+        pg.Load(new GameContext(game, game.Scene, false));
+        return (game, pg);
+    }
+
+    static GameOptions Options(params GameScene[] scenes)
+    {
+        var o = new GameOptions { Width = 800, Height = 600, Physics = new ArcadeOptions { Gravity = new Vector2(0, 300) } };
+        o.Scenes.AddRange(scenes);
+        return o;
+    }
+
+    static void Run(Game g, int frames) { for (int i = 0; i < frames; i++) g.Step(1f / 60f); }
+
+    [Fact]
+    public void ContainerMovesItsChildren()
+    {
+        Container? c = null; Sprite? child = null;
+        var scene = new ProbeScene();
+        scene.OnCreate = sc =>
+        {
+            c = sc.Add.Container(100, 100);
+            child = sc.Add.Sprite(10, 20, "box");
+            c.Add(child);
+        };
+        var (game, _) = Boot(Options(scene));
+        Assert.Equal(10f, child!.X); Assert.Equal(20f, child.Y);                 // container-relative
+        Assert.Equal(110f, child.WorldX); Assert.Equal(120f, child.WorldY);
+        c!.X = 200;
+        Assert.Equal(210f, child.WorldX);
+        c.Remove(child);
+        Assert.Equal(210f, child.X);                                            // keeps its world position when removed
+    }
+
+    [Fact]
+    public void AtlasFramesByNameInBothJsonLayouts()
+    {
+        var scene = new ProbeScene();
+        scene.OnCreate = sc =>
+        {
+            var tex = new Texture2D(32, 16);
+            sc.Textures.AddAtlas("hash", tex, "{\"frames\":{\"f_1\":{\"frame\":{\"x\":0,\"y\":0,\"w\":16,\"h\":16}},\"f_2\":{\"frame\":{\"x\":16,\"y\":0,\"w\":16,\"h\":16}}}}");
+            sc.Textures.AddAtlas("array", new Texture2D(32, 16), "{\"frames\":[{\"filename\":\"a\",\"frame\":{\"x\":0,\"y\":0,\"w\":8,\"h\":8}},{\"filename\":\"b\",\"frame\":{\"x\":8,\"y\":0,\"w\":8,\"h\":8}}]}");
+        };
+        var (game, _) = Boot(Options(scene));
+        var s = scene.Add.Sprite(0, 0, "hash", "f_2");
+        Assert.Equal(1, s.FrameIndex);
+        Assert.Equal(1, scene.Add.Sprite(0, 0, "array", "b").FrameIndex);
+        var frames = scene.Anims.GenerateFrameNames("hash", "f_", 1, 2);
+        Assert.Equal(new[] { 0, 1 }, new[] { frames[0].Frame, frames[1].Frame });
+        Assert.Throws<KeyNotFoundException>(() => scene.Add.Sprite(0, 0, "hash", "missing"));
+    }
+
+    [Fact]
+    public void TilemapLayerCollidesWithArcadeBodies()
+    {
+        Sprite? player = null; TilemapLayer? layer = null;
+        var scene = new ProbeScene();
+        scene.OnCreate = sc =>
+        {
+            sc.Textures.Generate("tiles", 32, 16, (x, y) => Color.White);
+            layer = sc.Add.Tilemap(0, 200, "tiles", 16, 16, new[]
+            {
+                new[] { -1, -1, -1, -1 },
+                new[] { -1, -1, -1, -1 },
+                new[] {  0,  0,  0,  0 },     // solid ground, top edge at y = 200 + 32 = 232
+            });
+            layer.SetCollision(0);
+            player = sc.Physics.Add.Sprite(32, 100, "box");
+            sc.Physics.Add.Collider(player, layer);
+        };
+        var (game, _) = Boot(Options(scene));
+        Assert.Equal(0, layer!.GetTileAt(0, 2));
+        Assert.Equal(-1, layer.GetTileAt(0, 0));
+        Assert.Equal(1, layer.WorldToTileX(20f));
+        Run(game, 150);
+        Assert.InRange(player!.Y, 218f, 228f);                                   // 232 - 8 (half the 16px sprite)
+        Assert.True(player.Body!.Touching.Down);
+    }
+
+    [Fact]
+    public void GraphicsCanBakeATexture()
+    {
+        var scene = new ProbeScene();
+        scene.OnCreate = sc =>
+        {
+            var g = sc.Add.Graphics();
+            g.FillStyle(0xff0000).FillRect(0, 0, 8, 8).FillStyle(0x0000ff).FillCircle(12, 12, 3);
+            g.GenerateTexture("art", 16, 16);
+        };
+        var (game, _) = Boot(Options(scene));
+        var tex = scene.Textures.Get("art").Texture;
+        Assert.Equal(1f, tex.GetPixel(2, 2).R);
+        Assert.Equal(1f, tex.GetPixel(12, 12).B);
+        Assert.Equal(0f, tex.GetPixel(15, 2).A);
+    }
+
+    [Fact]
+    public void SceneTransitionFadesThenSwitches()
+    {
+        var a = new ProbeScene("A"); var b = new ProbeScene("B");
+        a.OnCreate = sc => sc.Scene.Transition("B", 100);
+        var (game, pg) = Boot(Options(a, b));
+        Run(game, 30);
+        Assert.Equal(SceneStatus.Running, pg.Host!.StatusOf("B"));
+        Assert.Equal(SceneStatus.Stopped, pg.Host.StatusOf("A"));
+    }
+
+    [Fact]
+    public void PhysicsDebugDrawsBodyOutlines()
+    {
+        var scene = new ProbeScene();
+        scene.OnCreate = sc => sc.Physics.Add.Sprite(100, 100, "box").SetAllowGravity(false);
+        var o = Options(scene);
+        o.Physics.Debug = true;
+        var (game, _) = Boot(o);
+        Run(game, 2);
+        int commands = 0;
+        foreach (var sb in scene.World.FindComponents<ShapeBatch>()) commands += sb.Count;
+        Assert.True(commands >= 4);                                              // one stroked rectangle = 4 lines
+    }
+}
+
+[Collection("global-state")]
+public class PhaserLayerTests3
+{
+    static (Game game, PhaserGame pg) Boot(params GameScene[] scenes)
+    {
+        var o = new GameOptions { Width = 800, Height = 600 };
+        o.Scenes.AddRange(scenes);
+        var cfg = new GameConfig { Width = 800, Height = 600 };
+        var game = new Game(cfg);
+        game.Renderer.Initialize(cfg);
+        var pg = new OptionsGame(o);
+        pg.Load(new GameContext(game, game.Scene, false));
+        return (game, pg);
+    }
+
+    static void Run(Game g, int frames) { for (int i = 0; i < frames; i++) g.Step(1f / 60f); }
+
+    [Fact]
+    public void TextWrapsAtWordBoundariesAndAligns()
+    {
+        Text? t = null;
+        var scene = new ProbeScene();
+        // font 8 px => 8 px per character; 32 px wrap => 4 characters per line
+        scene.OnCreate = sc => t = sc.Add.Text(0, 0, "aaa bbb ccc", new TextStyle { FontSize = 8, WordWrapWidth = 32, Align = "center", Stroke = "#000000", ShadowColor = "#000000" });
+        var (game, _) = Boot(scene);
+        Assert.Equal(24f, t!.Height);          // three lines of 8 px
+        Assert.Equal(24f, t.Width);            // longest line = 3 characters
+        t.SetText("hi");
+        Assert.Equal(8f, t.Height);
+    }
+
+    [Fact]
+    public void DraggableObjectsFollowThePointer()
+    {
+        Input.State = new InputState();
+        Sprite? s = null; int starts = 0, ends = 0, drags = 0;
+        var scene = new ProbeScene();
+        scene.OnCreate = sc =>
+        {
+            s = sc.Add.Sprite(100, 100, "box").SetDraggable();
+            s.DragStart += _ => starts++; s.DragEnd += _ => ends++; s.Drag += (_, x, y) => drags++;
+        };
+        var (game, _) = Boot(scene);
+
+        Input.State.MousePosition = new Vector2(100, 100); Input.State.SetMouse(0, true);
+        Run(game, 1);
+        Assert.Equal(1, starts);
+
+        Input.State.BeginFrame();
+        Input.State.MousePosition = new Vector2(160, 130);
+        Run(game, 1);
+        Assert.InRange(s!.X, 159f, 161f); Assert.InRange(s.Y, 129f, 131f);
+        Assert.True(drags >= 1);
+
+        Input.State.BeginFrame();
+        Input.State.SetMouse(0, false);
+        Run(game, 1);
+        Assert.Equal(1, ends);
+        Input.State = new InputState();
+    }
+
+    [Fact]
+    public void ZonesAreInteractiveAndSized()
+    {
+        var scene = new ProbeScene();
+        Zone? z = null;
+        scene.OnCreate = sc => z = sc.Add.Zone(100, 100, 50, 40);
+        var (game, _) = Boot(scene);
+        Assert.True(z!.Interactive);
+        Assert.Equal(50f, z.Width); Assert.Equal(40f, z.Height);
+        Assert.True(z.Contains(110, 110)); Assert.False(z.Contains(300, 300));
+    }
+
+    [Fact]
+    public void PausedTimeStopsTimers()
+    {
+        int fired = 0;
+        var scene = new ProbeScene();
+        scene.OnCreate = sc => { sc.Time.DelayedCall(100, () => fired++); sc.Time.Paused = true; };
+        var (game, _) = Boot(scene);
+        Run(game, 30);
+        Assert.Equal(0, fired);
+        scene.Time.Paused = false;
+        Run(game, 10);
+        Assert.Equal(1, fired);
+    }
+
+    [Fact]
+    public void ParticlePresetsCreateTheDefaultTextureAndBurst()
+    {
+        ParticleEmitter? e = null;
+        var scene = new ProbeScene();
+        scene.OnCreate = sc => { e = sc.Add.Particles(10, 10, null, ParticlePresets.Explosion()); e.Explode(5); };
+        var (game, _) = Boot(scene);
+        Assert.True(scene.Textures.Exists(ParticlePresets.TextureKey));
+        Assert.Equal(5, e!.Entity.GetComponent<ParticleSystem>()!.Count);
+    }
+
+    [Fact]
+    public void RegistryChangeEventsReachOtherScenes()
+    {
+        var a = new ProbeScene("A"); var b = new ProbeScene("B");
+        object? seen = null;
+        b.OnCreate = sc => sc.Registry.Events.On("changedata-score", args => seen = args[0]);
+        a.OnCreate = sc => sc.Scene.Launch("B");
+        var (game, _) = Boot(a, b);
+        Run(game, 2);
+        a.Registry.Set("score", 42);
+        Assert.Equal(42, seen);
     }
 }

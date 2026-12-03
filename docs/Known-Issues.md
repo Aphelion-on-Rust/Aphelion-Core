@@ -1,4 +1,4 @@
-# Known Issues (v0.0.5-alpha)
+# Known Issues (v0.0.7-alpha)
 
 **Verification status – please read. Run `./verify.sh` (or `verify.cmd`) first: it builds, tests and writes `verify-report.txt` you can send me.** The package was authored in an environment without the .NET SDK or a GPU.
 - ✅ **Verified**: the C++ ray tracer (compiled, BVH checked against brute force, C ABI checked through ctypes), and every C# file passes a structural check (balanced braces, no truncation).
@@ -10,7 +10,7 @@
 **Additional notes for 0.0.5 (Phaser-style layer)**
 - Brand-new and the largest unverified surface: expect compile errors / small behavioural differences from Phaser. Please report the first error text and I will patch.
 - Arcade bodies are boxes/circles without rotation, no `Body.Debug` drawing, no `physics.add.collider` process-callback, no tilemap-layer colliders (use the engine `Tilemap` + `GenerateCollider`).
-- Phaser features not yet present: containers, graphics objects, atlas JSON frames, `Add.DOMElement`, bitmap-text styling, `scene.Transition`, multiple cameras (only `Cameras.Main`), `Time.Paused`.
+- Phaser features not yet present: `Add.DOMElement`, multiple cameras (only `Cameras.Main`), TTF fonts, drag constraints (`dragDistanceThreshold`), atlas trimming/rotation.
 - Hot reload restarts Phaser scenes from `Init/Preload/Create` (scene state is not persisted).
 - Post-processing and multi-scene rendering are untested on real GPUs.
 

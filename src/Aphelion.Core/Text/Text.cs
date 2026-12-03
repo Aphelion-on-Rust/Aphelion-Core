@@ -86,23 +86,29 @@ public sealed class BitmapFont
         return new Vector2(maxLen * CellWidth, lines * CellHeight) * scale;
     }
 
-    /// <summary>Appends one sprite quad per character. Origin = top-left of the block; lines go downward.</summary>
-    internal void Layout(string text, Matrix4x4 origin, float scale, Color color, int layer, int order, float depth, List<SpriteDrawItem> into)
+    /// <summary>Appends one sprite quad per character. Origin = top-left of the block; lines go downward.
+    /// <paramref name="lineAlign"/>: 0 = left, 0.5 = centered, 1 = right (each line inside the block).</summary>
+    internal void Layout(string text, Matrix4x4 origin, float scale, Color color, int layer, int order, float depth, List<SpriteDrawItem> into, float lineAlign = 0f)
     {
-        float x = 0, line = 0;
-        foreach (var ch in text)
+        var lines = text.Split('\n');
+        int maxLen = 0;
+        foreach (var l in lines) maxLen = Math.Max(maxLen, l.Length);
+        for (int li = 0; li < lines.Length; li++)
         {
-            if (ch == '\n') { x = 0; line++; continue; }
-            if (ch != ' ')
+            float x = (maxLen - lines[li].Length) * CellWidth * lineAlign;
+            foreach (var ch in lines[li])
             {
-                var offset = Matrix4x4.CreateTranslation(x * scale, -(line + 1) * CellHeight * scale, 0f);
-                into.Add(new SpriteDrawItem
+                if (ch != ' ')
                 {
-                    Sprite = Glyph(ch), World = offset * origin, Size = new Vector2(CellWidth, CellHeight) * scale,
-                    Tint = color, SortingLayer = layer, Order = order, Depth = depth
-                });
+                    var offset = Matrix4x4.CreateTranslation(x * scale, -(li + 1) * CellHeight * scale, 0f);
+                    into.Add(new SpriteDrawItem
+                    {
+                        Sprite = Glyph(ch), World = offset * origin, Size = new Vector2(CellWidth, CellHeight) * scale,
+                        Tint = color, SortingLayer = layer, Order = order, Depth = depth
+                    });
+                }
+                x += CellWidth;
             }
-            x += CellWidth;
         }
     }
 }
@@ -120,6 +126,14 @@ public sealed class TextRenderer : Component
     public BitmapFont? Font { get; set; }
     /// <summary>Extra offset of the whole block in world units (used for vertical origin).</summary>
     public Vector2 Offset { get; set; }
+    /// <summary>0 = left, 0.5 = centered, 1 = right alignment of each line inside the block.</summary>
+    public float LineAlign { get; set; }
+    public Color? OutlineColor { get; set; }
+    /// <summary>Outline width in world units.</summary>
+    public float OutlineThickness { get; set; } = 1f;
+    public Color? ShadowColor { get; set; }
+    /// <summary>Shadow offset in world units (Y up).</summary>
+    public Vector2 ShadowOffset { get; set; } = new(2f, -2f);
 
     internal void AppendSprites(List<SpriteDrawItem> list)
     {
@@ -127,7 +141,20 @@ public sealed class TextRenderer : Component
         var font = Font ?? BitmapFont.Default;
         var size = font.MeasureText(Text, Scale);
         var world = Matrix4x4.CreateTranslation(-size.X * Align + Offset.X, Offset.Y, 0f) * Transform.WorldMatrix;
-        font.Layout(Text, world, Scale, Color, SortingLayer, OrderInLayer, Transform.WorldPosition.Z, list);
+        float z = Transform.WorldPosition.Z;
+        if (ShadowColor.HasValue)
+            font.Layout(Text, Matrix4x4.CreateTranslation(ShadowOffset.X, ShadowOffset.Y, 0f) * world, Scale, ShadowColor.Value, SortingLayer, OrderInLayer, z - 0.00002f, list, LineAlign);
+        if (OutlineColor.HasValue)
+        {
+            float t = OutlineThickness;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * MathF.PI / 4f;
+                var d = Matrix4x4.CreateTranslation(MathF.Round(MathF.Cos(a)) * t, MathF.Round(MathF.Sin(a)) * t, 0f);
+                font.Layout(Text, d * world, Scale, OutlineColor.Value, SortingLayer, OrderInLayer, z - 0.00001f, list, LineAlign);
+            }
+        }
+        font.Layout(Text, world, Scale, Color, SortingLayer, OrderInLayer, z, list, LineAlign);
     }
 }
 

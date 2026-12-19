@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.0.9-alpha
+- **Multiple cameras:** `Cameras.Add(x, y, w, h)` for minimaps and split screen, `camera.Ignore(obj)`, `Cameras.Get/Remove`; engine `Camera.ViewportRect`, per-camera `RenderFrame`s (`RenderSystem.ExtraFrames`), scissored viewports in the GL backend, layer culling for tilemaps/text/particles/shapes.
+
+## v0.0.8-alpha
+- `aphelion publish`: self-contained, single-file builds for win/linux/macOS (`--rid`, `--out`, `--no-single-file`), includes `assets/` and native libraries; `docs/Publishing.md`.
+- `aphelion new` projects include an `assets/` folder that is copied to the build/publish output.
+
 ## v0.0.7-alpha
 - Drag and drop (`SetDraggable`, `Drag/DragStart/DragEnd` on objects and on `Input`), `Add.Zone` hit areas.
 - Text styling: stroke/outline, drop shadow, per-line alignment, word wrap (`TextStyle`, `SetStroke/SetShadow/SetAlign/SetWordWrapWidth`); engine `TextRenderer` supports the same.

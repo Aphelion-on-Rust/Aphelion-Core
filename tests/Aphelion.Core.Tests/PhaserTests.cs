@@ -535,3 +535,41 @@ public class PhaserLayerTests3
         Assert.Equal(42, seen);
     }
 }
+
+[Collection("global-state")]
+public class PhaserCameraTests
+{
+    [Fact]
+    public void ExtraCamerasGetOwnFramesViewportsAndIgnoreLists()
+    {
+        Sprite? hud = null, world = null; PhaserCamera? mini = null;
+        var scene = new ProbeScene();
+        scene.OnCreate = sc =>
+        {
+            world = sc.Add.Sprite(100, 100, "box");
+            hud = sc.Add.Sprite(10, 10, "box");
+            mini = sc.Cameras.Add(600, 0, 200, 150, "mini").SetZoom(0.25f).SetBackgroundColor("#000000").Ignore(hud);
+        };
+        var o = new GameOptions { Width = 800, Height = 600 };
+        o.Scenes.Add(scene);
+        var cfg = new GameConfig { Width = 800, Height = 600 };
+        var game = new Game(cfg); game.Renderer.Initialize(cfg);
+        var pg = new OptionsGame(o); pg.Load(new GameContext(game, game.Scene, false));
+        for (int i = 0; i < 3; i++) game.Step(1f / 60f);
+
+        var rs = scene.World.GetSystem<Aphelion.Rendering.RenderSystem>()!;
+        Assert.Single(rs.ExtraFrames);
+        var vr = rs.ExtraFrames[0].ViewportRect;
+        Assert.InRange(vr.X, 0.749f, 0.751f); Assert.InRange(vr.Y, 0.749f, 0.751f);   // bottom-left origin: top-right corner of the screen
+        Assert.InRange(vr.Z, 0.249f, 0.251f); Assert.InRange(vr.W, 0.249f, 0.251f);
+        Assert.Equal(2, rs.Frame.Sprites.Count);                 // main camera sees both
+        Assert.Equal(1, rs.ExtraFrames[0].Sprites.Count);        // the minimap ignores the HUD sprite
+        Assert.True(rs.ExtraFrames[0].ClearColorEnabled);        // background color was set
+        Assert.Same(mini, scene.Cameras.Get("mini"));
+        // zoom 0.25 on a 200x150 viewport shows 800x600 world pixels
+        Assert.InRange(mini!.Height, 599f, 601f);
+        scene.Cameras.Remove(mini);
+        game.Step(1f / 60f);
+        Assert.Empty(rs.ExtraFrames);
+    }
+}

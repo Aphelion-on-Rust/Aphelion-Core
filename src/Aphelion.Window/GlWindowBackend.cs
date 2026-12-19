@@ -170,7 +170,16 @@ internal sealed unsafe class GlRenderer : IDisposable
         if (post) { EnsureTargets(width, height); _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _rtA.Fbo); }
         else _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
 
-        _gl.Viewport(0, 0, (uint)width, (uint)height);
+        var vr = f.ViewportRect;
+        bool partial = vr.X > 0.0001f || vr.Y > 0.0001f || vr.Z < 0.9999f || vr.W < 0.9999f;
+        int vx = (int)(vr.X * width), vy = (int)(vr.Y * height), vw = Math.Max(1, (int)(vr.Z * width)), vh = Math.Max(1, (int)(vr.W * height));
+        if (partial && !post)
+        {
+            _gl.Enable(EnableCap.ScissorTest);
+            _gl.Scissor(vx, vy, (uint)vw, (uint)vh);
+            _gl.Viewport(vx, vy, (uint)vw, (uint)vh);
+        }
+        else _gl.Viewport(0, 0, (uint)width, (uint)height);
         _gl.ClearColor(f.ClearColor.R, f.ClearColor.G, f.ClearColor.B, 1f);
         _gl.Enable(EnableCap.DepthTest);
         _gl.DepthMask(true);
@@ -183,6 +192,7 @@ internal sealed unsafe class GlRenderer : IDisposable
         }
         if (post) RunPostChain(f, width, height);
 
+        _gl.Disable(EnableCap.ScissorTest);
         // GUI / debug overlay is never post-processed
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         _gl.Viewport(0, 0, (uint)width, (uint)height);

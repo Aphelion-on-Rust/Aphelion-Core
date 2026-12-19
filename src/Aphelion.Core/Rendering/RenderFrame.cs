@@ -50,6 +50,8 @@ public sealed class RenderFrame
     public Color ClearColor = Color.Black;
     /// <summary>False for overlay scenes that must draw on top of what is already on screen.</summary>
     public bool ClearColorEnabled = true;
+    /// <summary>Viewport on the window (x, y, w, h in 0..1, origin bottom-left). Anything other than the full window uses scissoring.</summary>
+    public Vector4 ViewportRect = new(0f, 0f, 1f, 1f);
     public long FrameIndex;
     public readonly List<MeshDrawItem> Meshes = new();
     /// <summary>Sorted back-to-front by (layer, order, depth).</summary>

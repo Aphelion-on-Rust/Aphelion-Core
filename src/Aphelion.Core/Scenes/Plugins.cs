@@ -216,6 +216,8 @@ public sealed class PhaserCamera
     readonly int _gameW, _gameH;
 
     public Camera Engine { get; }
+    public string Name { get; internal set; } = "main";
+    internal int IgnoreLayer = 30;
     public float ScrollX { get; set; }
     public float ScrollY { get; set; }
     public bool RoundPixels { get; set; }
@@ -235,8 +237,20 @@ public sealed class PhaserCamera
     public float CenterX => ScrollX + Width * 0.5f;
     public float CenterY => ScrollY + Height * 0.5f;
 
-    public PhaserCamera SetBackgroundColor(string css) { Engine.ClearColor = Colors.Parse(css); return this; }
-    public PhaserCamera SetBackgroundColor(Color c) { Engine.ClearColor = c; return this; }
+    /// <summary>Fills this camera's area with a color before drawing (extra cameras are transparent until you set one).</summary>
+    public PhaserCamera SetBackgroundColor(string css) { Engine.ClearColor = Colors.Parse(css); Engine.ClearEnabled = true; return this; }
+    public PhaserCamera SetBackgroundColor(Color c) { Engine.ClearColor = c; Engine.ClearEnabled = true; return this; }
+
+    /// <summary>
+    /// Hide objects from THIS camera only (e.g. keep the HUD out of a minimap). An object can be ignored by one camera at a time;
+    /// containers and tilemap layers hide their children too.
+    /// </summary>
+    public PhaserCamera Ignore(params GameObject[] objects)
+    {
+        foreach (var go in objects) SetLayer(go.Entity);
+        return this;
+    }
+    void SetLayer(Entity e) { e.Layer = IgnoreLayer; foreach (var c in e.Transform.Children) SetLayer(c.Entity); }
     public PhaserCamera SetZoom(float zoom) { Zoom = zoom; return this; }
     public PhaserCamera SetScroll(float x, float y) { ScrollX = x; ScrollY = y; _target = null; return this; }
     public PhaserCamera CenterOn(float x, float y) { ScrollX = x - Width * 0.5f; ScrollY = y - Height * 0.5f; return this; }
@@ -313,7 +327,7 @@ public sealed class PhaserCamera
     }
 }
 
-/// <summary>Updates the camera right before rendering so followed objects never lag a frame behind.</summary>
+/// <summary>Updates the cameras right before rendering so followed objects never lag a frame behind.</summary>
 internal sealed class CameraSystem : ISceneSystem
 {
     readonly CameraManager _cams;
@@ -321,25 +335,65 @@ internal sealed class CameraSystem : ISceneSystem
     public int Order => 990;
     public void Initialize(Scene scene) { }
     public void FixedUpdate(float fixedDt) { }
-    public void Update(float dt) => _cams.Main.Update(dt);
+    public void Update(float dt) => _cams.UpdateAll(dt);
     public void Shutdown() { }
 }
 
+/// <summary>Phaser's <c>this.cameras</c>: the main camera plus any number of extra cameras (minimaps, split screen).</summary>
 public sealed class CameraManager
 {
+    readonly GameScene _scene;
+    readonly GameOptions _options;
+    readonly List<PhaserCamera> _all = new();
+    int _nextLayer = 1;
+
     public PhaserCamera Main { get; }
+    public IReadOnlyList<PhaserCamera> All => _all;
 
     internal CameraManager(GameScene scene, GameOptions options)
     {
+        _scene = scene; _options = options;
         var e = scene.World.CreateEntity("Camera", new Vector3(options.Width * 0.5f, -options.Height * 0.5f, 1000f));
         var cam = e.AddComponent<Camera>();
         cam.Projection = ProjectionMode.Orthographic;
         cam.ClearColor = Colors.Parse(options.BackgroundColor);
         cam.Aspect = options.Width / (float)options.Height;   // correct from the very first frame
+        cam.CullingMask = ~(1u << 30);
         scene.World.MainCamera = cam;
-        Main = new PhaserCamera(scene, cam, options.Width, options.Height);
+        Main = new PhaserCamera(scene, cam, options.Width, options.Height) { Name = "main" };
+        _all.Add(Main);
         scene.World.AddSystem(new CameraSystem(this));
     }
+
+    /// <summary>
+    /// Adds a camera that draws into a rectangle of the screen (game pixels, origin top-left, Y down), e.g. a minimap:
+    /// <c>var mini = Cameras.Add(600, 0, 200, 150).SetZoom(0.2f).SetBackgroundColor("#000000");</c>
+    /// Use <see cref="PhaserCamera.Ignore"/> on the camera that should NOT draw something.
+    /// </summary>
+    public PhaserCamera Add(float x, float y, float width, float height, string? name = null)
+    {
+        if (_nextLayer >= 30) throw new InvalidOperationException("At most 29 extra cameras are supported.");
+        int layer = _nextLayer++;
+        var e = _scene.World.CreateEntity("Camera:" + (name ?? layer.ToString()), new Vector3(width * 0.5f, -height * 0.5f, 1000f));
+        var cam = e.AddComponent<Camera>();
+        cam.Projection = ProjectionMode.Orthographic;
+        cam.ClearEnabled = false;                           // transparent until SetBackgroundColor
+        cam.CullingMask = ~(1u << layer);
+        cam.ViewportRect = new Vector4(x / _options.Width, 1f - (y + height) / _options.Height, width / _options.Width, height / _options.Height);
+        var pc = new PhaserCamera(_scene, cam, (int)width, (int)height) { Name = name ?? "camera" + layer, IgnoreLayer = layer };
+        _all.Add(pc);
+        return pc;
+    }
+
+    public PhaserCamera? Get(string name) { foreach (var c in _all) if (c.Name == name) return c; return null; }
+
+    public void Remove(PhaserCamera camera)
+    {
+        if (camera == Main) throw new InvalidOperationException("The main camera cannot be removed.");
+        if (_all.Remove(camera)) { camera.Engine.Enabled = false; camera.Engine.Entity.Destroy(); }
+    }
+
+    internal void UpdateAll(float dt) { foreach (var c in _all.ToArray()) c.Update(dt); }
 }
 
 // ====================================================================================== tweens + time

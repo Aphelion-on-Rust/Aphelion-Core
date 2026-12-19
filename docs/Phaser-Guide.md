@@ -73,6 +73,7 @@ Run: `AphelionApp.Run(new MyGame())` or `aphelion dev <project>` (hot reload res
 | `keyboard.addKey('SPACE')` / `addKeys('W,A,S,D')` | `Input.Keyboard.AddKey("SPACE")` / `AddKeys("W,A,S,D")` |
 | `this.input.on('pointerdown', cb)`, `this.input.activePointer` | `Input.On("pointerdown", p => ...)`, `Input.ActivePointer` (`X, Y, WorldX, WorldY`) |
 | `this.cameras.main.startFollow(player)` | `Cameras.Main.StartFollow(player, false, 0.1f, 0.1f)` |
+| `this.cameras.add(x, y, w, h)` (minimap / split screen), `camera.ignore(obj)` | `Cameras.Add(x, y, w, h, "mini")`, `camera.Ignore(obj)`, `Cameras.Get/Remove` (extra cameras are transparent until `SetBackgroundColor`; an object can be ignored by one camera) |
 | `camera.setBounds / setZoom / shake / fadeIn / flash` | `SetBounds / SetZoom / Shake / FadeIn / Flash` (ms) |
 | `this.tweens.add({targets, x:400, duration:1000, ease:'Sine.easeInOut', yoyo:true, repeat:-1})` | `Tweens.Add(new TweenConfig { Targets = obj, X = 400, Duration = 1000, Ease = Ease.SineInOut, Yoyo = true, Repeat = -1 })` |
 | `this.time.delayedCall(500, cb)` / `addEvent({delay, loop:true, callback})` | `Time.DelayedCall(500, cb)` / `Time.AddEvent(new TimerConfig { Delay = …, Loop = true, Callback = … })` |

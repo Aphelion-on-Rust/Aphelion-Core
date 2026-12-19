@@ -5,6 +5,8 @@ namespace Aphelion.Cli;
 
 static class Templates
 {
+    internal static string? FindRoot() => FindRepoRoot();
+
     static string? FindRepoRoot()
     {
         var env = Environment.GetEnvironmentVariable("APHELION_ROOT");
@@ -44,6 +46,10 @@ static class Templates
   <ItemGroup>
     <ProjectReference Include="{core}" />
     <ProjectReference Include="{win}" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- everything in assets/ is copied next to the game (and into `aphelion publish` output) -->
+    <None Include="assets\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 """);
@@ -111,9 +117,12 @@ public sealed class MainScene : GameScene
     }
 }
 """);
+        Directory.CreateDirectory(Path.Combine(dir, "assets"));
+        File.WriteAllText(Path.Combine(dir, "assets", "README.txt"), "Put images (.png), sounds (.wav) and data files here.\nLoad them in Preload():  Load.Image(\"hero\", \"assets/hero.png\");\n");
         Console.WriteLine($"Created {dir}");
         Console.WriteLine($"  cd {name}");
         Console.WriteLine($"  aphelion dev      # opens a window, edit {ns}Game.cs and save");
+        Console.WriteLine("  aphelion publish  # build a self-contained game you can share");
         return 0;
     }
 }

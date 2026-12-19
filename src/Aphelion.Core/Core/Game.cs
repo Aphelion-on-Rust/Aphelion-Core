@@ -166,7 +166,9 @@ public class Game
         {
             if (!s.Visible) continue;
             var rs = s.GetSystem<RenderSystem>();
-            if (rs != null) Renderer.Render(rs.Frame);
+            if (rs == null) continue;
+            Renderer.Render(rs.Frame);
+            foreach (var extra in rs.ExtraFrames) Renderer.Render(extra);
         }
         Renderer.Present();
     }

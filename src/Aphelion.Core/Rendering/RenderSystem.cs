@@ -41,14 +41,43 @@ public sealed class RenderSystem : ISceneSystem
         }
         if (cam == null) return;
 
-        cam.Aspect = _viewW / (float)_viewH;
+        Setup(f, cam);
+        Build(f, cam);
+
+        // Additional cameras (minimaps, split screen): each gets its own frame with its own viewport rectangle.
+        int used = 0;
+        foreach (var extra in _scene.FindComponents<Camera>())
+        {
+            if (extra == cam || !extra.Enabled) continue;
+            if (used >= ExtraFrames.Count) ExtraFrames.Add(new RenderFrame());
+            var ef = ExtraFrames[used++];
+            ef.Clear(); ef.FrameIndex = f.FrameIndex;
+            Setup(ef, extra);
+            Build(ef, extra);
+        }
+        if (ExtraFrames.Count > used) ExtraFrames.RemoveRange(used, ExtraFrames.Count - used);
+    }
+
+    /// <summary>Frames for cameras other than the main one, drawn after the main frame.</summary>
+    public List<RenderFrame> ExtraFrames { get; } = new();
+
+    void Setup(RenderFrame f, Camera cam)
+    {
+        var r = cam.ViewportRect;
+        cam.Aspect = (r.Z * _viewW) / MathF.Max(r.W * _viewH, 1f);
         f.Camera = cam;
+        f.ViewportRect = r;
         f.View = cam.ViewMatrix; f.Projection = cam.ProjectionMatrix; f.ViewProjection = f.View * f.Projection;
         f.CameraPosition = cam.Transform.WorldPosition;
         f.ClearColor = cam.ClearColor;
         f.ClearColorEnabled = cam.ClearEnabled;
         f.PostEffects.AddRange(cam.PostEffects);
+    }
 
+    static bool Sees(Camera cam, Entity e) => ((cam.CullingMask >> e.Layer) & 1u) != 0;
+
+    void Build(RenderFrame f, Camera cam)
+    {
         // Lights
         foreach (var l in _scene.FindComponents<Light>())
         {
@@ -113,13 +142,13 @@ public sealed class RenderSystem : ISceneSystem
             });
         }
         foreach (var tm in _scene.FindComponents<Aphelion.Tilemaps.Tilemap>())
-            if (tm.Enabled) tm.AppendSprites(f.Sprites, cam);
+            if (tm.Enabled && Sees(cam, tm.Entity)) tm.AppendSprites(f.Sprites, cam);
         foreach (var sb in _scene.FindComponents<ShapeBatch>())
-            if (sb.Enabled) sb.AppendSprites(f.Sprites);
+            if (sb.Enabled && Sees(cam, sb.Entity)) sb.AppendSprites(f.Sprites);
         foreach (var tr in _scene.FindComponents<Aphelion.Text.TextRenderer>())
-            if (tr.Enabled) tr.AppendSprites(f.Sprites);
+            if (tr.Enabled && Sees(cam, tr.Entity)) tr.AppendSprites(f.Sprites);
         foreach (var ps in _scene.FindComponents<Aphelion.Effects.ParticleSystem>())
-            if (ps.Enabled) ps.AppendSprites(f.Sprites);
+            if (ps.Enabled && Sees(cam, ps.Entity)) ps.AppendSprites(f.Sprites);
 
         f.Sprites.Sort(static (a, b) =>
         {

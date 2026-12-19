@@ -22,6 +22,8 @@ public sealed class Camera : Component
     public float Aspect { get; set; } = 16f / 9f;
     /// <summary>Bitmask over entity layers (bit n = layer n).</summary>
     public uint CullingMask { get; set; } = uint.MaxValue;
+    /// <summary>Where on the window this camera draws: (x, y, width, height), each 0..1, origin at the BOTTOM-left.</summary>
+    public Vector4 ViewportRect { get; set; } = new(0f, 0f, 1f, 1f);
     /// <summary>Full-screen effects applied in order after the world is drawn (see <see cref="PostFx"/>).</summary>
     public System.Collections.Generic.List<Material> PostEffects { get; } = new();
 

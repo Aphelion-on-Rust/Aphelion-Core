@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.0.10-alpha
+- **Proportional bitmap fonts:** `BitmapFont.FromBmFont(pageTexture, fntText)` (AngelCode BMFont text format, with kerning), `Load.BitmapFont(key, png, fnt)`, `TextStyle.Font`; word wrap now measures real glyph widths.
+- **Animated tiles:** engine `Tilemap.AddTileAnimation`, Phaser `TilemapLayer.SetTileAnimation(tileIndex, frames, fps)`.
+
 ## v0.0.9-alpha
 - **Multiple cameras:** `Cameras.Add(x, y, w, h)` for minimaps and split screen, `camera.Ignore(obj)`, `Cameras.Get/Remove`; engine `Camera.ViewportRect`, per-camera `RenderFrame`s (`RenderSystem.ExtraFrames`), scissored viewports in the GL backend, layer culling for tilemaps/text/particles/shapes.
 

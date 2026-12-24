@@ -246,6 +246,15 @@ public sealed class TilemapLayer : GameObject<TilemapLayer>
         return RefreshCollision();
     }
 
+    /// <summary>Animate a tile: tiles with <paramref name="tileIndex"/> cycle through <paramref name="frameIndices"/> (tileset indices) at <paramref name="fps"/>.</summary>
+    public TilemapLayer SetTileAnimation(int tileIndex, int[] frameIndices, float fps)
+    {
+        var frames = new int[frameIndices.Length];
+        for (int i = 0; i < frames.Length; i++) frames[i] = frameIndices[i] + 1;
+        _map.AddTileAnimation(tileIndex + 1, frames, fps);
+        return this;
+    }
+
     /// <summary>Rebuild the collider after tiles changed (done automatically by <see cref="PutTileAt"/>).</summary>
     public TilemapLayer RefreshCollision()
     {

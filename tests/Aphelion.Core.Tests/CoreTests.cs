@@ -877,3 +877,46 @@ public class V005Tests
         Assert.Single(rs.Frame.PostEffects);
     }
 }
+
+public class V010Tests
+{
+    const string Fnt = @"info face=""Test"" size=16
+common lineHeight=16 base=13 scaleW=64 scaleH=64 pages=1
+page id=0 file=""test.png""
+chars count=3
+char id=65 x=0 y=0 width=10 height=12 xoffset=1 yoffset=2 xadvance=12 page=0 chnl=15
+char id=66 x=10 y=0 width=8 height=12 xoffset=0 yoffset=2 xadvance=10 page=0 chnl=15
+char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=6 page=0 chnl=15
+kernings count=1
+kerning first=65 second=66 amount=-2";
+
+    [Fact]
+    public void BmFontParsesMetricsAndKerning()
+    {
+        var font = Aphelion.Text.BitmapFont.FromBmFont(new Texture2D(64, 64), Fnt);
+        Assert.True(font.IsProportional);
+        Assert.Equal(16, font.CellHeight);                         // line height
+        Assert.Equal(12f, font.LineWidth("A"));
+        Assert.Equal(20f, font.LineWidth("AB"));                   // 12 - 2 (kerning) + 10
+        Assert.Equal(18f, font.LineWidth("A A") - 6f);             // space has an advance but draws nothing
+        var size = font.MeasureText("AB\nA", 2f);
+        Assert.Equal(40f, size.X); Assert.Equal(64f, size.Y);      // widest line 20 px, two 16 px lines, scale 2
+        Assert.Throws<System.IO.InvalidDataException>(() => Aphelion.Text.BitmapFont.FromBmFont(new Texture2D(8, 8), "info face=x"));
+    }
+
+    [Fact]
+    public void AnimatedTilesCycleThroughFrames()
+    {
+        var scene = Game.CreateDefaultScene("t");
+        var map = scene.CreateEntity("m").AddComponent<Aphelion.Tilemaps.Tilemap>();
+        map.TileSet = new Aphelion.Tilemaps.TileSet(new Texture2D(48, 16), 16, 16, 1f);   // 3 tiles: ids 1..3
+        map.SetFromIds(new[] { new[] { 1 } });
+        map.AddTileAnimation(1, new[] { 1, 2, 3 }, 10f);
+        Assert.Equal(1, map.ResolveTile(1));
+        scene.Tick(0.15f);                                          // frame index 1
+        Assert.Equal(2, map.ResolveTile(1));
+        scene.Tick(0.1f);                                           // 0.25 s => frame index 2
+        Assert.Equal(3, map.ResolveTile(1));
+        Assert.Equal(3, map.ResolveTile(3));                        // non-animated ids are untouched
+    }
+}

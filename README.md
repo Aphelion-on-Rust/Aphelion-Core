@@ -1,6 +1,6 @@
 # Aphelion Core
 
-**v0.0.9-alpha** · **Phaser for C#**: a code-only game framework with a Phaser-style scene API on top of Unity-style components. No editor, no scene files: everything is code.
+**v0.0.10-alpha** · **Phaser for C#**: a code-only game framework with a Phaser-style scene API on top of Unity-style components. No editor, no scene files: everything is code.
 Write `Preload / Create / Update`, use `Add`, `Physics`, `Input`, `Tweens`, `Anims`, `Cameras` like `this.add`, `this.physics`…; drop down to entities, components, shaders, 3D and a native ray tracer when you need more.
 
 Aphelion is **genre-neutral**: platformers, top-down games, management/builder games, puzzle games, 3D prototypes. Genre-specific helpers (like the isometric toolkit) are optional modules you can ignore. See [docs/Examples.md](docs/Examples.md).
@@ -9,7 +9,7 @@ Aphelion is **genre-neutral**: platformers, top-down games, management/builder g
 aphelion dev samples/CafeSample     # opens a window; edit code, press save, the window updates
 ```
 
-## What is in v0.0.9
+## What is in v0.0.10
 
 | Area | Status |
 |---|---|

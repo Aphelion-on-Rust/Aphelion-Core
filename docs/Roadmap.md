@@ -11,7 +11,8 @@
 | **0.0.7** (this) | Drag/drop, zones, text styling, `Time.Paused`, particle presets, Breakout sample |
 | **0.0.8** (this) | `aphelion publish` (shipping builds), assets folder in templates |
 | **0.0.9** (this) | Multiple cameras (minimap, split screen) |
-| 0.0.10 (next) | TTF fonts, tilemap object layers + animated tiles, scene `Preload` progress events, more Phaser samples; then 2D lights, render textures, OGG/JPG |
+| **0.0.10** (this) | BMFont proportional fonts, animated tiles |
+| 0.0.11 (next) | TTF fonts (rasterized at runtime), tilemap object layers + animated tiles, scene `Preload` progress events, more Phaser samples; then 2D lights, render textures, OGG/JPG |
 | 0.0.7 | 2D lights + shadows, render textures, TTF/SDF fonts, OGG/MP3 decoding, JPG |
 | 0.0.5 | Physics: joints, contact torque, sleeping, CCD, mesh BVH; Rigidbody2D rotation |
 | 0.1.0 | Stable API, NuGet packages (`Aphelion.Core`, `Aphelion.Window`, `aphelion` tool), docs site |

@@ -245,6 +245,7 @@ public sealed class GameCache
     public Dictionary<string, AudioClip> Audio { get; } = new();
     public Dictionary<string, string> Text { get; } = new();
     public Dictionary<string, string> Json { get; } = new();
+    public Dictionary<string, Aphelion.Text.BitmapFont> Fonts { get; } = new();
 }
 
 /// <summary>
@@ -298,6 +299,17 @@ public sealed class Loader
     public Loader Audio(string key, string path)
     {
         _queue.Add(($"audio '{key}'", () => { if (!_cache.Audio.ContainsKey(key)) _cache.Audio[key] = AudioClip.Load(P(path)); }));
+        return this;
+    }
+
+    /// <summary>Proportional bitmap font in BMFont text format: a page image plus its <c>.fnt</c> file. Use via <c>new TextStyle { Font = Cache.Fonts["key"] }</c>.</summary>
+    public Loader BitmapFont(string key, string imagePath, string fntPath)
+    {
+        _queue.Add(($"bitmap font '{key}'", () =>
+        {
+            if (_cache.Fonts.ContainsKey(key)) return;
+            _cache.Fonts[key] = Aphelion.Text.BitmapFont.FromBmFont(Assets.Texture(P(imagePath), _cache.Textures.Filter), Assets.ReadText(P(fntPath)));
+        }));
         return this;
     }
 

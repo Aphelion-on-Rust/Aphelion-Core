@@ -348,6 +348,8 @@ public sealed class TextStyle
     /// <summary>Drop shadow color (null = none) and offset in pixels (+Y down).</summary>
     public string? ShadowColor { get; set; }
     public float ShadowOffsetX { get; set; } = 2f, ShadowOffsetY { get; set; } = 2f;
+    /// <summary>A loaded bitmap font (see <c>Load.BitmapFont</c>); null = the built-in pixel font.</summary>
+    public BitmapFont? Font { get; set; }
     /// <summary>"left", "center" or "right" alignment of each line.</summary>
     public string Align { get; set; } = "left";
     /// <summary>Wrap lines at this width in pixels (0 = no wrapping).</summary>
@@ -367,6 +369,7 @@ public sealed class Text : GameObject<Text>
         _text = text; _shown = text; _fontSize = style.FontSize; _wrap = style.WordWrapWidth;
         _tr = Entity.AddComponent<TextRenderer>();
         _tr.SortingLayer = 0;
+        if (style.Font != null) _tr.Font = style.Font;
         TintColor = Colors.Parse(style.Color);
         if (style.Stroke != null) SetStroke(style.Stroke, style.StrokeThickness);
         if (style.ShadowColor != null) SetShadow(style.ShadowOffsetX, style.ShadowOffsetY, style.ShadowColor);
@@ -393,9 +396,10 @@ public sealed class Text : GameObject<Text>
     public override float Width => (_tr.Font ?? BitmapFont.Default).MeasureText(_shown, _fontSize / (_tr.Font ?? BitmapFont.Default).CellHeight).X;
     public override float Height => (_tr.Font ?? BitmapFont.Default).MeasureText(_shown, _fontSize / (_tr.Font ?? BitmapFont.Default).CellHeight).Y;
 
-    static string Wrap(string text, int maxChars)
+    /// <summary>Greedy word wrap by measured width (works for proportional fonts too). <paramref name="maxWidth"/> is in font pixels.</summary>
+    static string Wrap(string text, BitmapFont font, float maxWidth)
     {
-        if (maxChars < 1) return text;
+        if (maxWidth <= 0f) return text;
         var outLines = new List<string>();
         foreach (var paragraph in text.Split('\n'))
         {
@@ -403,9 +407,15 @@ public sealed class Text : GameObject<Text>
             foreach (var word in paragraph.Split(' '))
             {
                 var w = word;
-                while (w.Length > maxChars) { if (line.Length > 0) { outLines.Add(line); line = ""; } outLines.Add(w.Substring(0, maxChars)); w = w.Substring(maxChars); }
-                if (line.Length == 0) line = w;
-                else if (line.Length + 1 + w.Length <= maxChars) line += " " + w;
+                while (font.LineWidth(w) > maxWidth && w.Length > 1)
+                {
+                    int n = w.Length - 1;
+                    while (n > 1 && font.LineWidth(w.Substring(0, n)) > maxWidth) n--;
+                    if (line.Length > 0) { outLines.Add(line); line = ""; }
+                    outLines.Add(w.Substring(0, n)); w = w.Substring(n);
+                }
+                string candidate = line.Length == 0 ? w : line + " " + w;
+                if (line.Length == 0 || font.LineWidth(candidate) <= maxWidth) line = candidate;
                 else { outLines.Add(line); line = w; }
             }
             outLines.Add(line);
@@ -417,7 +427,7 @@ public sealed class Text : GameObject<Text>
     {
         var font = _tr.Font ?? BitmapFont.Default;
         float scale = _fontSize / font.CellHeight;
-        _shown = _wrap > 0f ? Wrap(_text, (int)(_wrap / (font.CellWidth * scale))) : _text;
+        _shown = _wrap > 0f ? Wrap(_text, font, _wrap / scale) : _text;
         _tr.Text = _shown;
         _tr.Scale = scale;
         _tr.Align = OriginX;

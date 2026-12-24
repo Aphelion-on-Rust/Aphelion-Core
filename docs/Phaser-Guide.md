@@ -50,6 +50,8 @@ Run: `AphelionApp.Run(new MyGame())` or `aphelion dev <project>` (hot reload res
 | `this.add.zone(x,y,w,h)` | `Add.Zone(x, y, w, h)` (interactive hit area; give it a static body for overlap triggers) |
 | `obj.setInteractive({draggable:true})` + `input.on('drag', …)` | `obj.SetDraggable()` + `obj.Drag += (p, x, y) => …` (also `DragStart`, `DragEnd`; or `Input.Drag += …`) |
 | `fontSize/fill/stroke/strokeThickness/shadow/align/wordWrap:{width}` | `new TextStyle { FontSize, Color, Stroke, StrokeThickness, ShadowColor, ShadowOffsetX/Y, Align, WordWrapWidth }` (also `SetStroke`, `SetShadow`, `SetAlign`, `SetWordWrapWidth`) |
+| `this.load.bitmapFont('k','f.png','f.fnt')` + `add.bitmapText` | `Load.BitmapFont("k", "f.png", "f.fnt")`, then `new TextStyle { Font = Cache.Fonts["k"] }` (BMFont **text** format; proportional, kerning, wrapping) |
+| tilemap tile animations | `layer.SetTileAnimation(tileIndex, new[]{ 4, 5, 6 }, 8f)` |
 | `this.time.paused = true` | `Time.Paused = true` |
 | particle emitters with configs | `Add.Particles(x, y, null, ParticlePresets.Fire() / Smoke() / Explosion(tint) / Sparkle() / Confetti())`, `emitter.Explode(n)`, `StartFollow(obj)` |
 | `this.scene.transition(...)` / fade then start | `Scene.Transition("Next", 500)` (fades the camera, then starts the scene) |
@@ -93,7 +95,7 @@ Run: `AphelionApp.Run(new MyGame())` or `aphelion dev <project>` (hot reload res
 - **Name clash:** inside a `GameScene`, `Input`, `Time`, `Sound`, `Physics`, `Scene` mean the scene plugins (like `this.input`). The engine's static `Aphelion.Input` etc. are still reachable by their full name.
 - **`Sprite`** is both Phaser's Image and Sprite. If you also import `Aphelion.Rendering` (engine `Sprite` texture region) alias one of them.
 - **Tilemap layers** are built from in-code data (`int[][]` or text rows + legend); there is no Tiled `.json` import (by design: code-only).
-- **Bitmap font only** for now (built-in 5×7 pixel font or `BitmapFont.FromSheet`); no TTF yet.
+- **Bitmap fonts only**: the built-in 5×7 pixel font, `BitmapFont.FromSheet` (monospace) or BMFont `.fnt` files (proportional). No TrueType/vector fonts; export one from a tool like Hiero/BMFont.
 - **Container alpha/tint are not inherited by children** (set them on the children, or use the container's `Visible`/`Depth`).
 - **Arcade bodies are boxes/circles, no rotation.** For rotating bodies, joints and polygons use the engine's `Rigidbody2D`/`HingeJoint2D` through `sprite.Entity`.
 - **Collisions only happen for registered pairs** (like Phaser): bodies without a `Collider` pass through each other.

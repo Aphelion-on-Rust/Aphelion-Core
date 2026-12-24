@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Numerics;
 using Aphelion.Mathematics;
 using Aphelion.Rendering;
@@ -7,17 +9,25 @@ using Aphelion.Rendering;
 namespace Aphelion.Text;
 
 /// <summary>
-/// Fixed-cell bitmap font. <see cref="Default"/> is a built-in 5x7 pixel font (A-Z, 0-9, punctuation; lowercase draws as uppercase).
-/// Use <see cref="FromSheet"/> to load any monospace sprite-sheet font from a PNG.
+/// Bitmap font. <see cref="Default"/> is a built-in 5x7 pixel font (A-Z, 0-9, punctuation; lowercase draws as uppercase).
+/// Use <see cref="FromSheet"/> for a monospace sprite-sheet font, or <see cref="FromBmFont"/> for a proportional font in the
+/// standard AngelCode BMFont text format (<c>.fnt</c> + page PNG; Hiero, BMFont, ShoeBox and others export it), with kerning.
 /// </summary>
 public sealed class BitmapFont
 {
+    sealed class GlyphInfo { public Sprite Sprite = null!; public float W, H, XOff, YOff, XAdvance; }
+
     static BitmapFont? _default;
     readonly Dictionary<char, Sprite> _glyphs = new();
+    Dictionary<char, GlyphInfo>? _bm;
+    Dictionary<(char, char), float>? _kern;
 
     public Texture2D Atlas { get; }
-    public int CellWidth { get; }
-    public int CellHeight { get; }
+    /// <summary>Cell width (monospace fonts) or 0 for proportional fonts.</summary>
+    public int CellWidth { get; private set; }
+    /// <summary>Cell height (monospace) or the line height (proportional): the unit that FontSize refers to.</summary>
+    public int CellHeight { get; private set; }
+    public bool IsProportional => _bm != null;
     public static BitmapFont Default => _default ??= CreateDefault();
 
     // kept for the built-in font
@@ -57,6 +67,49 @@ public sealed class BitmapFont
         return f;
     }
 
+    static readonly System.Text.RegularExpressions.Regex Kv = new(@"(\w+)=(""[^""]*""|\S+)");
+
+    /// <summary>Parses an AngelCode BMFont <b>text</b> descriptor (single page). The page texture dimensions are taken from <paramref name="page"/>.</summary>
+    public static BitmapFont FromBmFont(Texture2D page, string fntText)
+    {
+        var glyphs = new Dictionary<char, GlyphInfo>();
+        var kern = new Dictionary<(char, char), float>();
+        int lineHeight = 0;
+        float F(Dictionary<string, string> d, string k) =>
+            d.TryGetValue(k, out var v) && float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : 0f;
+
+        foreach (var raw in fntText.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0) continue;
+            int sp = line.IndexOf(' ');
+            string tag = sp < 0 ? line : line.Substring(0, sp);
+            var kv = new Dictionary<string, string>();
+            foreach (System.Text.RegularExpressions.Match m in Kv.Matches(line)) kv[m.Groups[1].Value] = m.Groups[2].Value.Trim('"');
+            switch (tag)
+            {
+                case "common": lineHeight = (int)F(kv, "lineHeight"); break;
+                case "char":
+                    {
+                        int id = (int)F(kv, "id");
+                        float x = F(kv, "x"), y = F(kv, "y"), w = F(kv, "width"), h = F(kv, "height");
+                        var uv = new Vector4(x / page.Width, y / page.Height, w / page.Width, h / page.Height);
+                        glyphs[(char)id] = new GlyphInfo
+                        {
+                            Sprite = new Sprite(page, uv, new Vector2(Math.Max(w, 1f), Math.Max(h, 1f)), Vector2.Zero) { PixelsPerUnit = 1f },
+                            W = w, H = h, XOff = F(kv, "xoffset"), YOff = F(kv, "yoffset"), XAdvance = F(kv, "xadvance")
+                        };
+                        break;
+                    }
+                case "kerning": kern[((char)(int)F(kv, "first"), (char)(int)F(kv, "second"))] = F(kv, "amount"); break;
+            }
+        }
+        if (glyphs.Count == 0) throw new InvalidDataException("The .fnt text contains no 'char' entries (only the text format is supported).");
+        if (lineHeight <= 0) lineHeight = (int)MathF.Ceiling(glyphs.Values.Max(g => g.H + g.YOff));
+        var f = new BitmapFont(page, 0, lineHeight) { _bm = glyphs, _kern = kern.Count > 0 ? kern : null };
+        return f;
+    }
+
     void BuildGlyphs(int firstChar, int cols)
     {
         int rows = Atlas.Height / CellHeight;
@@ -70,10 +123,29 @@ public sealed class BitmapFont
 
     public Sprite Glyph(char c)
     {
+        if (_bm != null)
+        {
+            if (_bm.TryGetValue(c, out var g) || _bm.TryGetValue('?', out g)) return g.Sprite;
+            foreach (var any in _bm.Values) return any.Sprite;
+        }
         if (_glyphs.TryGetValue(c, out var s)) return s;
         if (_glyphs.TryGetValue('?', out var q)) return q;
         foreach (var any in _glyphs.Values) return any;   // sheet fonts without '?': use the first glyph
         throw new InvalidOperationException("Font has no glyphs.");
+    }
+
+    /// <summary>Width of one line (no newlines) in font pixels, including kerning.</summary>
+    public float LineWidth(string line)
+    {
+        if (_bm == null) return line.Length * CellWidth;
+        float w = 0f; char prev = '\0';
+        foreach (var ch in line)
+        {
+            if (!_bm.TryGetValue(ch, out var g) && !_bm.TryGetValue('?', out g)) continue;
+            if (_kern != null && prev != '\0' && _kern.TryGetValue((prev, ch), out var k)) w += k;
+            w += g.XAdvance; prev = ch;
+        }
+        return w;
     }
 
     /// <summary>Pixel size of a text block in the default font.</summary>
@@ -81,9 +153,10 @@ public sealed class BitmapFont
 
     public Vector2 MeasureText(string text, float scale = 1f)
     {
-        int maxLen = 0, lines = 1, cur = 0;
-        foreach (var ch in text) { if (ch == '\n') { lines++; cur = 0; } else { cur++; if (cur > maxLen) maxLen = cur; } }
-        return new Vector2(maxLen * CellWidth, lines * CellHeight) * scale;
+        var lines = text.Split('\n');
+        float maxW = 0f;
+        foreach (var l in lines) maxW = MathF.Max(maxW, LineWidth(l));
+        return new Vector2(maxW, lines.Length * CellHeight) * scale;
     }
 
     /// <summary>Appends one sprite quad per character. Origin = top-left of the block; lines go downward.
@@ -91,23 +164,45 @@ public sealed class BitmapFont
     internal void Layout(string text, Matrix4x4 origin, float scale, Color color, int layer, int order, float depth, List<SpriteDrawItem> into, float lineAlign = 0f)
     {
         var lines = text.Split('\n');
-        int maxLen = 0;
-        foreach (var l in lines) maxLen = Math.Max(maxLen, l.Length);
+        float maxW = 0f;
+        foreach (var l in lines) maxW = MathF.Max(maxW, LineWidth(l));
         for (int li = 0; li < lines.Length; li++)
         {
-            float x = (maxLen - lines[li].Length) * CellWidth * lineAlign;
-            foreach (var ch in lines[li])
+            float x = (maxW - LineWidth(lines[li])) * lineAlign;
+            if (_bm == null)
             {
-                if (ch != ' ')
+                foreach (var ch in lines[li])
                 {
-                    var offset = Matrix4x4.CreateTranslation(x * scale, -(li + 1) * CellHeight * scale, 0f);
-                    into.Add(new SpriteDrawItem
+                    if (ch != ' ')
                     {
-                        Sprite = Glyph(ch), World = offset * origin, Size = new Vector2(CellWidth, CellHeight) * scale,
-                        Tint = color, SortingLayer = layer, Order = order, Depth = depth
-                    });
+                        var offset = Matrix4x4.CreateTranslation(x * scale, -(li + 1) * CellHeight * scale, 0f);
+                        into.Add(new SpriteDrawItem
+                        {
+                            Sprite = Glyph(ch), World = offset * origin, Size = new Vector2(CellWidth, CellHeight) * scale,
+                            Tint = color, SortingLayer = layer, Order = order, Depth = depth
+                        });
+                    }
+                    x += CellWidth;
                 }
-                x += CellWidth;
+            }
+            else
+            {
+                char prev = '\0';
+                foreach (var ch in lines[li])
+                {
+                    if (!_bm.TryGetValue(ch, out var g) && !_bm.TryGetValue('?', out g)) continue;
+                    if (_kern != null && prev != '\0' && _kern.TryGetValue((prev, ch), out var k)) x += k;
+                    if (g.W > 0f && g.H > 0f)
+                    {
+                        var offset = Matrix4x4.CreateTranslation((x + g.XOff) * scale, -(li * CellHeight + g.YOff + g.H) * scale, 0f);
+                        into.Add(new SpriteDrawItem
+                        {
+                            Sprite = g.Sprite, World = offset * origin, Size = new Vector2(g.W, g.H) * scale,
+                            Tint = color, SortingLayer = layer, Order = order, Depth = depth
+                        });
+                    }
+                    x += g.XAdvance; prev = ch;
+                }
             }
         }
     }

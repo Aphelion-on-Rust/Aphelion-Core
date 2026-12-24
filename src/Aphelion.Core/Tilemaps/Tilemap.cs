@@ -35,6 +35,8 @@ public sealed class TileSet
 public sealed class Tilemap : Component
 {
     int[] _tiles = new int[0];
+    readonly Dictionary<int, (int[] frames, float fps)> _anims = new();
+    float _time;
 
     public TileSet? TileSet { get; set; }
     public int Width { get; private set; }
@@ -54,6 +56,18 @@ public sealed class Tilemap : Component
             for (int x = 0; x < Math.Min(width, Width); x++) n[y * width + x] = _tiles[y * Width + x];
         _tiles = n; Width = width; Height = height;
     }
+
+    /// <summary>Animate a tile: wherever <paramref name="tileId"/> appears it cycles through <paramref name="frameIds"/> at <paramref name="fps"/>.</summary>
+    public void AddTileAnimation(int tileId, int[] frameIds, float fps) => _anims[tileId] = (frameIds, fps);
+
+    /// <summary>The tile id actually drawn for <paramref name="id"/> right now (after animation).</summary>
+    public int ResolveTile(int id)
+    {
+        if (_anims.Count == 0 || !_anims.TryGetValue(id, out var a) || a.frames.Length == 0) return id;
+        return a.frames[(int)(_time * a.fps) % a.frames.Length];
+    }
+
+    protected internal override void Update(float dt) { if (_anims.Count > 0) _time += dt; }
 
     public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
     public int Get(int x, int y) => InBounds(x, y) ? _tiles[y * Width + x] : 0;
@@ -136,7 +150,7 @@ public sealed class Tilemap : Component
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
-                var sprite = TileSet.Get(_tiles[y * Width + x]);
+                var sprite = TileSet.Get(ResolveTile(_tiles[y * Width + x]));
                 if (sprite == null) continue;
                 list.Add(new SpriteDrawItem
                 {
